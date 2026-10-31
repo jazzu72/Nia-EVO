@@ -1,59 +1,58 @@
-const fs = require("fs");
+'use strict';
 
-const INPUT = "nia-grant-application-builder.js";
-const OUTPUT = "nia-grant-prepared-applications.json";
+const fs = require('node:fs');
+const { evaluate } = require('./tools/funding-assessment-gate');
 
-const PREPARATION_POLICY = {
-  status: "DRAFT_READY_FOR_OWNER",
-  submissionAllowed: false,
-  financialExecutionAllowed: false,
-  moneyMovementAllowed: false,
-  automaticApprovalAllowed: false,
-  ownerSignatureRequired: true,
-  ownerApprovalRequired: true
-};
-
-function run() {
-  if (!fs.existsSync(INPUT)) {
-    console.error("❌ Application builder missing");
-    process.exit(1);
+function readObject(file) {
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("OBJECT_REQUIRED");
   }
-
-  const source = fs.readFileSync(INPUT, "utf8");
-
-  const result = {
-    system: "NIA GRANT APPLICATION PREPARATION",
-    mode: "PREPARATION_ONLY",
-    policy: PREPARATION_POLICY,
-    source: INPUT,
-    generatedAt: new Date().toISOString(),
-    draft: {
-      sourceModulePresent: true,
-      applicationPreparationEnabled: true,
-      submissionEnabled: false,
-      signingEnabled: false,
-      financialExecutionEnabled: false
-    },
-    ownerAction: "REVIEW_AND_SIGN_MANUALLY",
-    sourceAudit: {
-      builderLoaded: source.length > 0
-    }
-  };
-
-  fs.writeFileSync(
-    OUTPUT,
-    JSON.stringify(result, null, 2) + "\n"
-  );
-
-  console.log("===== TASK 2 / STEP 5 =====");
-  console.log("GRANT PREPARATION: OPEN");
-  console.log("DRAFT STATUS: DRAFT_READY_FOR_OWNER");
-  console.log("OWNER SIGNATURE: REQUIRED");
-  console.log("AUTOMATIC APPROVAL: BLOCKED");
-  console.log("SUBMISSION: BLOCKED");
-  console.log("FINANCIAL EXECUTION: BLOCKED");
-  console.log("MONEY MOVEMENT: BLOCKED");
-  console.log("OUTPUT:", OUTPUT);
+  return data;
 }
 
-run();
+function inspect({ candidatePath, profilePath, assessmentPath, now } = {}) {
+  if (![candidatePath, profilePath, assessmentPath].every(
+    value => typeof value === "string" && value.trim().length > 0
+  )) {
+    throw new Error("THREE_EXPLICIT_INPUT_PATHS_REQUIRED");
+  }
+
+  const decision = evaluate({
+    candidate: readObject(candidatePath),
+    profile: readObject(profilePath),
+    assessment: readObject(assessmentPath),
+    ...(now === undefined ? {} : { now })
+  });
+
+  return {
+    system: "NIA GRANT PREPARATION ASSESSMENT PREVIEW",
+    mode: "READ_ONLY_LOCAL_REVIEW",
+    generatedAt: new Date().toISOString(),
+    decision,
+    assessorAuthorizationVerified: false,
+    evidenceReferencesResolved: false,
+    applicationCompletenessVerified: false,
+    builderExecuted: false,
+    submissionPerformed: false,
+    financialExecutionPerformed: false,
+    executionAuthorized: false
+  };
+}
+
+if (require.main === module) {
+  try {
+    const report = inspect({
+      candidatePath: process.argv[2],
+      profilePath: process.argv[3],
+      assessmentPath: process.argv[4]
+    });
+    console.log(JSON.stringify(report, null, 2));
+    process.exitCode = report.decision.preparationAllowed ? 0 : 1;
+  } catch {
+    console.error("PREPARATION_BLOCKED: three readable JSON object files are required");
+    process.exitCode = 1;
+  }
+}
+
+module.exports = { inspect };
