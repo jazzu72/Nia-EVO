@@ -230,41 +230,55 @@ function extractSolicitationIdentifiers(text) {
   return identifiers;
 }
 
-function extractApplicationPath(text, sourceUrl) {
-  const body = cleanText(text);
-  const links = [];
+function extractApplicationPath(rawHtml, sourceUrl) {
+  const policy = "NIA_RAW_APPLICATION_LINKS_V1";
+  let html = String(rawHtml || "");
 
-  const hrefPattern =
-    /href\s*=\s*["']([^"']+)["']/gi;
+  for (const tag of ["script", "style", "noscript", "template"]) {
+    html = html.replace(
+      new RegExp("<" + tag + "[^>]*>[^]*?</" + tag + " *>", "gi"),
+      " "
+    );
+  }
+
+  const space = "[" + String.fromCharCode(9, 10, 13) + " ]";
+  const quotes = String.fromCharCode(34, 39);
+
+  const anchors = new RegExp(
+    "<a" + space + "+([^>]*)>([^]*?)</a" + space + "*>",
+    "gi"
+  );
+
+  const hrefPattern = new RegExp(
+    "(?:^|" + space + ")href" + space + "*=" + space + "*[" +
+    quotes + "]([^" + quotes + "]+)[" + quotes + "]",
+    "i"
+  );
 
   let match;
+  while ((match = anchors.exec(html)) !== null) {
+    const hrefMatch = hrefPattern.exec(match[1]);
+    if (!hrefMatch) continue;
 
-  while ((match = hrefPattern.exec(body)) !== null) {
-    const href = match[1];
+    const href = hrefMatch[1].trim().replaceAll("&amp;", "&");
+    if (!href || href.startsWith("#")) continue;
 
-    if (
-      /apply|application|submit|register|funding|grant/i
-        .test(href)
-    ) {
-      links.push(href);
+    const label = cleanText(match[2]);
+    if (!/apply|application|submit|register/i.test(href + " " + label)) {
+      continue;
     }
+
+    try {
+      const url = new URL(href, sourceUrl);
+      if (url.protocol !== "https:" ||
+          url.username || url.password) {
+        continue;
+      }
+      return url.href;
+    } catch {}
   }
 
-  const absoluteUrls =
-    body.match(/https?:\/\/[^\s"'<>]+/gi) || [];
-
-  for (const url of absoluteUrls) {
-    if (
-      /apply|application|submit|register|funding|grant/i
-        .test(url)
-    ) {
-      links.push(url);
-    }
-  }
-
-  const unique = [...new Set(links)];
-
-  return unique[0] || null;
+  return null;
 }
 
 function extractOfficialSource(text, candidateUrl) {
@@ -621,11 +635,10 @@ function collectCandidate(candidate, page) {
 
   const solicitationIdentifiers = extractSolicitationIdentifiers(text);
 
-  const applicationPath =
-    extractApplicationPath(
-      text,
-      candidate.url
-    );
+  const applicationPath = extractApplicationPath(
+    page.body,
+    candidate.url
+  );
 
   const officialSource =
     extractOfficialSource(
@@ -708,6 +721,8 @@ function collectCandidate(candidate, page) {
   }
 
   return {
+    // NIA_FUNDING_RESEARCH_CONTINUITY_V1
+    candidateId: candidate.id || null,
     id:
       identifiers.opportunityId ||
       identifiers.opportunityNumber ||
