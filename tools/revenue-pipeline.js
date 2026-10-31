@@ -47,9 +47,107 @@ function find(d, id) {
   return matches[0];
 }
 
+
+// NIA_RESEARCH_OFFER_BATCH1
+const researchOffer = {
+  id: "competitor-research-v1",
+  name: "House of Jazzu Competitor Research Brief",
+  status: "DRAFT_REQUIRES_OWNER_APPROVAL",
+  currency: "USD",
+  proposed_price: 99,
+  proposed_delivery: "Two business days after scope acceptance",
+  deliverables: [
+    "Compare three agreed competitors using public sources",
+    "Include source links, access dates and a comparison table",
+    "Suggest three positioning experiments",
+    "Include one clarification or factual-correction round"
+  ],
+  exclusions: [
+    "Private or restricted data",
+    "Legal or investment advice",
+    "Guaranteed commercial outcomes"
+  ],
+  sampleCompleted: false,
+  ownerApprovalRequired: true,
+  externalExecutionAllowed: false
+};
+
 function run() {
   const [cmd, ...a] = process.argv.slice(2);
+
+  if (cmd === "offer") {
+    console.log(JSON.stringify(researchOffer, null, 2));
+    return;
+  }
+
+
+  if (cmd === "proposal") {
+    if (a.length !== 5 || !a[2].trim()) {
+      throw Error("Usage: proposal EXACT_ID CURRENCY PRICE SCOPE DELIVERY_TERMS");
+    }
+    const proposal = require("../revenue/proposals/proposal-engine")
+      .createProposal({
+        prospectId: a[0],
+        currency: a[1],
+        value: Number(a[2]),
+        scope: a[3],
+        deliveryTerms: a[4]
+      });
+    console.log(JSON.stringify(proposal, null, 2));
+    return;
+  }
+
   const d = load();
+
+
+  if (cmd === "service-add") {
+    if (a.length !== 5 || a.some(value => !value.trim())) {
+      throw Error("Usage: service-add ORGANIZATION TYPE LOCATION CONTACT WEBSITE");
+    }
+
+    const [name, type, location, contact, website] = a.map(value => value.trim());
+    let url;
+    try {
+      url = new URL(website);
+    } catch {
+      throw Error("Valid HTTP(S) website required");
+    }
+
+    if (!["http:", "https:"].includes(url.protocol) ||
+        !url.hostname || url.username || url.password) {
+      throw Error("Valid HTTP(S) website without credentials required");
+    }
+
+    if (d.prospects.some(p =>
+      p.name.toLowerCase() === name.toLowerCase() &&
+      p.location.toLowerCase() === location.toLowerCase()
+    )) {
+      throw Error("Possible duplicate organization.");
+    }
+
+    const p = {
+      id: crypto.randomUUID().slice(0, 8),
+      name, type, location, contact, website,
+      product: researchOffer.name,
+      offer_id: researchOffer.id,
+      offer_snapshot: JSON.parse(JSON.stringify(researchOffer)),
+      proposed_price: researchOffer.proposed_price,
+      currency: researchOffer.currency,
+      stage: "prospect",
+      followup: null,
+      next_action: "Review sample and offer before approving outreach",
+      outreach_drafts: [],
+      notes: "",
+      created_at: new Date().toISOString()
+    };
+
+    d.prospects.push(p);
+    save(d);
+    console.log("Saved prospect:", p.id, p.name);
+    console.log("Draft offer only; nothing sent or collected.");
+    return;
+  }
+
 
   if (cmd === "add") {
     if (!a[0]) throw Error('Usage: add "Organization" "type" "location" "contact" "website"');
@@ -91,6 +189,55 @@ function run() {
 
   if (cmd === "draft") {
     const p = find(d, a[0]); if (!p) throw Error("Prospect ID not found.");
+
+    if (p.offer_id === researchOffer.id) {
+      const offer = p.offer_snapshot;
+      if (!offer || offer.status !== "DRAFT_REQUIRES_OWNER_APPROVAL") {
+        throw Error("Unsupported offer snapshot");
+      }
+
+      const body = [
+        "DRAFT ONLY - OFFER AND RECIPIENT REQUIRE OWNER APPROVAL",
+        "To: " + p.contact,
+        "Organization: " + p.name,
+        "",
+        "Hello " + p.contact + ",",
+        "",
+        "House of Jazzu is preparing a competitor research service.",
+        "The proposed brief compares three agreed competitors using public sources.",
+        "It includes source links, a comparison table and three positioning experiments.",
+        "",
+        "Proposed price: " + offer.proposed_price + " " + offer.currency + ".",
+        "Proposed delivery: " + offer.proposed_delivery + ".",
+        "Includes one clarification or factual-correction round.",
+        "Availability and terms require confirmation before accepting an order.",
+        "No sales or funding outcome is guaranteed.",
+        "",
+        "Would reviewing a sample be useful?",
+        "",
+        "House of Jazzu"
+      ].join(String.fromCharCode(10));
+
+      const draft = {
+        id: "DRAFT-" + crypto.randomUUID(),
+        prospect_id: p.id,
+        offer_id: p.offer_id,
+        recipient: p.contact,
+        body,
+        status: "DRAFT_REQUIRES_OWNER_APPROVAL",
+        sent: false,
+        created_at: new Date().toISOString()
+      };
+
+      p.outreach_drafts ||= [];
+      p.outreach_drafts.push(draft);
+      p.next_action = "Review saved outreach draft before any sending";
+      save(d);
+      console.log(body);
+      console.log("Saved draft:", draft.id, "; nothing sent.");
+      return;
+    }
+
     console.log(`DRAFT ONLY — REVIEW BEFORE SENDING
                                               To: ${p.contact||"Find an authorized contact"}
 Organization: ${p.name}
@@ -125,7 +272,9 @@ House of Jazzu`);
     const p = find(d, a[0]);
     if (!p || !isValidDate(a[1]))
       throw Error("Usage: followup ID YYYY-MM-DD (valid calendar date)");
-    p.followup = a[1]; save(d);
+    p.followup = a[1];
+    if (a.length > 2) p.next_action = a.slice(2).join(" ").trim();
+    save(d);
     console.log("Follow-up scheduled:", p.name, a[1]); return;
   }
 
@@ -165,6 +314,14 @@ House of Jazzu`);
     d.prospects.forEach(p => byStage[p.stage] = (byStage[p.stage]||0) + 1);
     console.log(JSON.stringify({
       prospects: d.prospects.length,
+      research_offer_prospects: d.prospects.filter(
+        p => p.offer_id === researchOffer.id
+      ).length,
+      saved_outreach_drafts: d.prospects.reduce(
+        (sum, p) => sum + (
+          Array.isArray(p.outreach_drafts) ? p.outreach_drafts.length : 0
+        ), 0
+      ),
       stages: byStage,
       proposed_pipeline_value: d.prospects.filter(p=>!["won","lost"].includes(p.stage)).reduce((s,p)=>s+p.proposed_price,0),
       owner_confirmed_payments: d.payments.reduce((s,p)=>s+p.amount,0),
@@ -175,6 +332,11 @@ House of Jazzu`);
 
   console.log(`NIA REVENUE PIPELINE
 Commands:
+  node tools/revenue-pipeline.js proposal EXACT_ID USD PRICE "Scope" "Delivery terms"
+  NIA_LINKED_PROPOSALS_V1: proposals are drafts, not approval or payment
+  node tools/revenue-pipeline.js offer
+  node tools/revenue-pipeline.js service-add "Organization" "type" "Location" "Contact" "https://website"
+  node tools/revenue-pipeline.js followup ID YYYY-MM-DD "Next action"
   node tools/revenue-pipeline.js add "Organization" "school" "Norfolk, VA" "Contact" "https://example.org"
   node tools/revenue-pipeline.js list
   node tools/revenue-pipeline.js draft ID
