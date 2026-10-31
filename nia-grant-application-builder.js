@@ -11,7 +11,7 @@ function readJson(file, fallback) {
 try {
 return JSON.parse(fs.readFileSync(file, "utf8"));
 } catch (e) {
-if (fallback !== undefined) return fallback;
+if (e.code === "ENOENT" && fallback !== undefined) return fallback;
 throw new Error("Cannot read valid JSON: " + file + " — " + e.message);
 }
 }
@@ -20,7 +20,7 @@ function listFromQueue(data) {
 if (Array.isArray(data)) return data;
 if (data && Array.isArray(data.queue)) return data.queue;
 if (data && Array.isArray(data.candidates)) return data.candidates;
-return [];
+throw new Error("INVALID_QUEUE_STRUCTURE: expected an array, queue, or candidates");
 }
 
 function keyOf(g) {
@@ -28,22 +28,132 @@ return String(g.grantId || g.id || g.applicationId || g.name || g.source || "")
 .trim();
 }
 
-function build() {
-const profile = readVaultJSON(path.resolve(__dirname, PROFILE_FILE));
-const oldOutput = readJson(OUTPUT, {});
-const existingPackages = Array.isArray(oldOutput.packages)
-? oldOutput.packages : [];
-const oldById = new Map(existingPackages.map(p => [p.applicationId, p]));
+function build(options = {}) {
+if (!options || typeof options.inputPath !== "string" || !options.inputPath.trim()) {
+  throw new Error("EXPLICIT_INPUT_REQUIRED");
+}
+if (typeof options.outputPath !== "string" || !options.outputPath.trim()) {
+  throw new Error("EXPLICIT_OUTPUT_REQUIRED");
+}
+const FUNDING_QUEUE = path.resolve(options.inputPath);
+const OUTPUT = path.resolve(options.outputPath);
+// NIA_ASSESSED_PREPARATION_V1
+const assessedMode = options.requireAssessment === true;
+if (assessedMode && ![
+  options.profilePath,
+  options.assessmentPath
+].every(value => typeof value === "string" && value.trim())) {
+  throw new Error("EXPLICIT_PROFILE_AND_ASSESSMENT_REQUIRED");
+}
+const resolvedProfile = assessedMode
+  ? path.resolve(options.profilePath)
+  : path.resolve(__dirname, PROFILE_FILE);
+const resolvedAssessment = assessedMode
+  ? path.resolve(options.assessmentPath)
+  : null;
+const protectedPaths = [
+  FUNDING_QUEUE,
+  resolvedProfile,
+  resolvedProfile + ".enc",
+  path.resolve(__dirname, EXECUTION_QUEUE),
+  ...(resolvedAssessment ? [resolvedAssessment] : [])
+];
+if (protectedPaths.includes(OUTPUT)) {
+  throw new Error("OUTPUT_CANNOT_REPLACE_INPUT_OR_PROFILE");
+}
+const profile = readVaultJSON(resolvedProfile);
+const oldOutput = readJson(OUTPUT, { packages: [] });
+if (!oldOutput || typeof oldOutput !== "object" ||
+    Array.isArray(oldOutput) || !Array.isArray(oldOutput.packages)) {
+  throw new Error("INVALID_EXISTING_OUTPUT: expected an object with packages array");
+}
+const existingPackages = oldOutput.packages;
+const oldById = new Map();
+for (const existing of existingPackages) {
+  if (!existing || typeof existing !== "object" ||
+      Array.isArray(existing) ||
+      typeof existing.applicationId !== "string" ||
+      !existing.applicationId.trim()) {
+    throw new Error("INVALID_EXISTING_PACKAGE: applicationId required");
+  }
+  if (oldById.has(existing.applicationId)) {
+    throw new Error("DUPLICATE_EXISTING_APPLICATION_ID");
+  }
+  oldById.set(existing.applicationId, existing);
+}
 
-const executionData = readJson(EXECUTION_QUEUE, { queue: [] });
-const fundingData = readJson(FUNDING_QUEUE, { candidates: [] });
+const executionData = { queue: [] };
+const fundingData = readJson(FUNDING_QUEUE);
+let preparationAssessment = null;
+
+if (assessedMode) {
+  const selected = listFromQueue(fundingData);
+  if (selected.length !== 1 ||
+      !selected[0] ||
+      typeof selected[0] !== "object" ||
+      Array.isArray(selected[0]) ||
+      typeof selected[0].id !== "string" ||
+      !selected[0].id.trim() ||
+      keyOf(selected[0]) !== selected[0].id) {
+    throw new Error("ONE_UNAMBIGUOUS_CANDIDATE_REQUIRED");
+  }
+
+  const assessment = readJson(resolvedAssessment);
+  if (!assessment || typeof assessment !== "object" ||
+      Array.isArray(assessment)) {
+    throw new Error("ASSESSMENT_OBJECT_REQUIRED");
+  }
+
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    throw new Error("PROFILE_OBJECT_REQUIRED");
+  }
+
+  const { evaluate } = require("./tools/funding-assessment-gate");
+  const decision = evaluate({
+    candidate: selected[0],
+    profile,
+    assessment
+  });
+
+  if (!decision.preparationAllowed) {
+    throw new Error("ASSESSED_PREPARATION_BLOCKED");
+  }
+
+  preparationAssessment = {
+    implementation: "NIA_ASSESSED_PREPARATION_V1",
+    assessmentId: assessment.id,
+    candidateFingerprint: assessment.candidateFingerprint,
+    profileFingerprint: assessment.profileFingerprint,
+    assessedAt: assessment.assessedAt,
+    expiresAt: assessment.expiresAt,
+    evaluatedAt: new Date().toISOString(),
+    decision,
+    assessorAuthorizationVerified: false,
+    evidenceReferencesResolved: false,
+    applicationCompletenessVerified: false,
+    executionAuthorized: false
+  };
+}
 const merged = new Map();
 
-for (const g of [...listFromQueue(executionData), ...listFromQueue(fundingData)]) {
+for (const g of listFromQueue(fundingData)) {
 const id = keyOf(g);
 if (!id) continue;
 const prev = merged.get(id) || {};
 merged.set(id, { ...prev, ...g });
+}
+
+if (merged.size === 0) {
+  throw new Error("NO_FUNDING_CANDIDATES: existing output left unchanged");
+}
+
+const seenApplicationIds = new Set();
+for (const id of merged.keys()) {
+  const applicationId = "APP-" + id.replace(/[^a-z0-9_-]/gi, "_");
+  if (seenApplicationIds.has(applicationId)) {
+    throw new Error("APPLICATION_ID_COLLISION: existing output left unchanged");
+  }
+  seenApplicationIds.add(applicationId);
 }
 
 const org = profile.organization || {};
@@ -53,6 +163,12 @@ const packages = [];
 for (const [id, grant] of merged) {
 const applicationId = "APP-" + id.replace(/[^a-z0-9_-]/gi, "_");
 const old = oldById.get(applicationId) || {};
+if (old.status === "SUBMITTED" ||
+    old.submission?.verifiedSubmitted === true) {
+  // Historical snapshots are data, not authorization to execute.
+  packages.push(old);
+  continue;
+}
 const oldSections = old.sections || {};
 const title = grant.name || grant.title || grant.source || id;
 const deadline = grant.deadline || null;
@@ -123,17 +239,36 @@ packages.push({
   officialUrl: grant.officialUrl || grant.url || null,
   deadline,
   listedAmount: grant.amount || grant.awardAmount || null,
-  status: "DRAFT_REQUIRES_OWNER_REVIEW",
+  status: old.status || "DRAFT_REQUIRES_OWNER_REVIEW",
   sections: mergedSections,
   submission: {
-    allowed: false,
     verifiedSubmitted: false,
-    evidence: null
+    evidence: null,
+    ...(old.submission || {}),
+    allowed: false
+  },
+  completionPlan: old.completionPlan || {
+    version: 1,
+    status: "INCOMPLETE_REQUIRES_EVIDENCE",
+    evidenceChecklist: evidence.map((requirement, index) => ({
+      id: "requirement_" + (index + 1),
+      requirement,
+      status: "MISSING_OR_UNVERIFIED",
+      evidence: null
+    })),
+    ownerReviewRequired: true
   },
   created: old.created || new Date().toISOString(),
   updated: new Date().toISOString()
 });
 
+}
+
+const rebuiltIds = new Set(packages.map(p => p.applicationId));
+for (const existing of existingPackages) {
+  if (!rebuiltIds.has(existing.applicationId)) {
+    packages.push(existing);
+  }
 }
 
 const output = {
@@ -148,7 +283,14 @@ ownerSignatureRequired: true,
 eligibilityMustBeVerified: true,
 submissionRequiresPortalEvidence: true
 },
-inputSources: [EXECUTION_QUEUE, FUNDING_QUEUE, PROFILE_FILE],
+inputSources: [
+  FUNDING_QUEUE,
+  resolvedProfile,
+  ...(resolvedAssessment ? [resolvedAssessment] : [])
+],
+preparationAssessment,
+inputMode: "EXPLICIT_SELECTION_ONLY",
+legacyExecutionQueueIncluded: false,
 packageCount: packages.length,
 packages
 };
@@ -157,12 +299,6 @@ const tmp = OUTPUT + ".tmp";
 fs.writeFileSync(tmp, JSON.stringify(output, null, 2) + "\n");
 JSON.parse(fs.readFileSync(tmp, "utf8"));
 fs.renameSync(tmp, OUTPUT);
-require("child_process").execFileSync(
-  process.execPath,
-  [path.join(__dirname, "nia-grant-application-completion.js")],
-  { stdio: "inherit" }
-);
-
 console.log(JSON.stringify({
 ok: true,
 output: OUTPUT,
@@ -173,5 +309,15 @@ submissionPerformed: false
 }, null, 2));
 }
 
-if (require.main === module) build();
+if (require.main === module) {
+  try {
+    build({
+      inputPath: process.argv[2],
+      outputPath: process.argv[3]
+    });
+  } catch {
+    console.error("BUILD_BLOCKED: validate explicit inputs and configuration");
+    process.exitCode = 1;
+  }
+}
 module.exports = { build };
