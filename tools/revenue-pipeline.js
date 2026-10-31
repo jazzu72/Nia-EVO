@@ -156,7 +156,7 @@ House of Jazzu`);
       recorded_date: t,
       recorded_at: new Date().toISOString()
     });
-    p.stage = "won"; save(d);
+    save(d);
     console.log("Payment recorded. Use only after verifying receipt."); return;
   }
 

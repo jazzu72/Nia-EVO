@@ -61,23 +61,32 @@ assert.equal(ledger.payments.length, 0);
 });
 });
 
-test("recorded payment changes the stage and summary totals", () => {
-withTempDb(({ run }) => {
-const id = addProspect(run);
-const result = run(["payment", id, "12.50", "Receipt-ABC"]);
+test("recorded receipt preserves prospect stage and remains owner-entered", () => {
+  withTempDb(({ run, db }) => {
+    const id = addProspect(run);
+    const before = JSON.parse(fs.readFileSync(db, "utf8")).prospects[0];
 
-assert.equal(result.status, 0, result.stderr || result.stdout);
-assert.match(result.stdout, /after verifying receipt/i);
+    const result = run(["payment", id, "12.50", "Receipt-ABC"]);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.match(result.stdout, /after verifying receipt/i);
 
-const data = summary(run);
-assert.equal(data.stages.won, 1);
-assert.equal(data.proposed_pipeline_value, 0);
-assert.equal(data.owner_confirmed_payments, 12.5);
-assert.equal(data.payment_records, 1);
-assert.match(data.note, /not revenue/i);
-assert.equal("independently_verified_revenue" in data, false);
+    const ledger = JSON.parse(fs.readFileSync(db, "utf8"));
+    assert.deepEqual(ledger.prospects[0], before);
+    assert.equal(ledger.payments.length, 1);
+    assert.equal(ledger.payments[0].prospect_id, id);
+    assert.equal(ledger.payments[0].amount, 12.5);
+    assert.equal(ledger.payments[0].reference, "Receipt-ABC");
+    assert.equal(ledger.payments[0].status, "owner_confirmed");
 
-});
+    const data = summary(run);
+    assert.equal(data.stages.prospect, 1);
+    assert.equal(data.stages.won, undefined);
+    assert.equal(data.proposed_pipeline_value, 99);
+    assert.equal(data.owner_confirmed_payments, 12.5);
+    assert.equal(data.payment_records, 1);
+    assert.match(data.note, /not revenue/i);
+    assert.equal("independently_verified_revenue" in data, false);
+  });
 });
 
 test("payment reference deduplication ignores letter case", () => {
