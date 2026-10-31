@@ -3,19 +3,28 @@
 const fs = require('fs');
 const path = require('path');
 
-const PROFILE_PATH = path.join(__dirname, 'funding-profile.json');
+// NIA_CANONICAL_FUNDING_PROFILE_V1
+const { readVaultJSON } = require('../tools/vault-helpers');
+const PROFILE_PATH = path.join(
+  __dirname, '..', 'data', 'funding', 'house-of-jazzu-profile.json'
+);
 const INTAKE_PATH = path.join(
   __dirname, '..', 'data', 'funding', 'verified-funding-intake.json'
 );
 
 function loadProfile() {
-  if (!fs.existsSync(PROFILE_PATH)) {
-    return {
-      organization: { name: 'House of Jazzu' },
-      ownerControls: { mode: 'OWNER_REVIEW_ONLY' }
-    };
+  const profile = readVaultJSON(PROFILE_PATH);
+
+  if (!profile || typeof profile !== 'object' ||
+      Array.isArray(profile) ||
+      !profile.organization ||
+      typeof profile.organization !== 'object' ||
+      Array.isArray(profile.organization) ||
+      profile.organization.name !== 'House of Jazzu') {
+    throw Error('FUNDING_COMPANY_PROFILE_BINDING_FAILED');
   }
-  return JSON.parse(fs.readFileSync(PROFILE_PATH, 'utf8'));
+
+  return profile;
 }
 
 function text(v) {
