@@ -6,6 +6,21 @@ const engine=require("./grant-acquisition-engine");
 const docs=require("./grant-document-generator");
 const tracker=require("./submission-tracker");
 const pdf=require("./grant-pdf-export");
+// NIA_LEGACY_GRANT_BULK_GUARD_V1
+router.post(
+  ["/prepare", "/generate", "/submit"],
+  requireOwnerAuth,
+  (req, res) => res.status(409).json({
+    ok: false,
+    error: "LEGACY_GRANT_BULK_ACTION_BLOCKED",
+    reason: "This legacy bulk path does not validate opportunity-specific readiness.",
+    assessed_workflow_required: true,
+    execution_performed: false,
+    external_submission_performed: false,
+    business_records_modified: false
+  })
+);
+
 
 router.get("/scan",(req,res)=>{
  res.json({
