@@ -97,3 +97,112 @@ test("discovery itself rejects non-owner-review mode", async () => {
   const f = fixture(value);
   await assert.rejects(() => f.engine.discover());
 });
+
+
+test("discovery orders contextual grant research before corporate programs", async () => {
+  const f = fixture(profile());
+  const plan = await f.engine.discover();
+
+  assert.equal(f.reads(), 1);
+
+  const grants = plan.searchPlan.filter(
+    item => item.researchLane === "GRANTS"
+  );
+  const corporate = plan.searchPlan.filter(
+    item => item.researchLane === "CORPORATE_PROGRAMS"
+  );
+
+  assert.ok(grants.length > 0, "grant research must be present");
+  assert.equal(corporate.length, 1, "retain the existing corporate query");
+  assert.equal(
+    corporate[0].query,
+    "Synthetic corporate funding program"
+  );
+
+  assert.equal(
+    plan.searchPlan.length,
+    grants.length + corporate.length,
+    "every query must have an explicit research lane"
+  );
+
+  const firstCorporate = plan.searchPlan.findIndex(
+    item => item.researchLane === "CORPORATE_PROGRAMS"
+  );
+  assert.equal(firstCorporate, grants.length);
+  assert.ok(
+    plan.searchPlan.slice(0, firstCorporate).every(
+      item => item.researchLane === "GRANTS"
+    ),
+    "all grant queries must precede corporate queries"
+  );
+
+  for (const item of grants) {
+    assert.match(item.query, /\bgrants?\b/i);
+    assert.ok(item.query.includes("Synthetic industry"));
+    assert.ok(item.query.includes("Synthetic geography"));
+    assert.equal(item.geography[0], "Synthetic geography");
+    assert.equal(item.industries[0], "Synthetic industry");
+    assert.equal(item.impactThemes[0], "Synthetic impact theme");
+  }
+
+  assert.equal(plan.safety.submissionAllowed, false);
+  assert.equal(plan.safety.automaticApprovalAllowed, false);
+  assert.equal(plan.safety.ownerApprovalRequired, true);
+});
+
+
+test("discovery rejects malformed corporate keywords", async () => {
+  for (const keywords of [undefined, null, "not-an-array", [null], [" "]]) {
+    const value = profile();
+    value.targetSponsors.corporateProgramKeywords = keywords;
+
+    await assert.rejects(
+      () => fixture(value).engine.discover(),
+      { message: "INVALID_DISCOVERY_SEARCH_PLAN" }
+    );
+  }
+});
+
+test("discovery rejects missing or malformed industry and geography context", async () => {
+  for (const field of ["industries", "geographyPriority"]) {
+    for (const invalid of [undefined, null, [], "not-an-array", [null], [" "]]) {
+      const value = profile();
+      value.targetSponsors[field] = invalid;
+
+      await assert.rejects(
+        () => fixture(value).engine.discover(),
+        { message: "INVALID_DISCOVERY_RESEARCH_CONTEXT" }
+      );
+    }
+  }
+});
+
+test("discovery deduplicates trimmed grant queries and retains corporate wording", async () => {
+  const value = profile();
+  value.targetSponsors.industries = [
+    "Synthetic industry",
+    " Synthetic industry "
+  ];
+  value.targetSponsors.geographyPriority = [
+    "Synthetic geography",
+    " Synthetic geography "
+  ];
+
+  const f = fixture(value);
+  const plan = await f.engine.discover();
+  const grants = plan.searchPlan.filter(
+    item => item.researchLane === "GRANTS"
+  );
+  const corporate = plan.searchPlan.filter(
+    item => item.researchLane === "CORPORATE_PROGRAMS"
+  );
+
+  assert.equal(f.reads(), 1);
+  assert.equal(grants.length, 1);
+  assert.equal(
+    grants[0].query,
+    "Synthetic industry grants Synthetic geography"
+  );
+  assert.equal(corporate.length, 1);
+  assert.equal(corporate[0].query, value.targetSponsors.corporateProgramKeywords[0]);
+});

@@ -52,12 +52,47 @@ function buildSearchPlanFromProfile(profile) {
     throw new Error("INVALID_DISCOVERY_SEARCH_PLAN");
   }
 
-  return keywords.map(keyword => ({
-    query: keyword,
-    geography: sponsors.geographyPriority,
-    industries: sponsors.industries,
+  const industries = sponsors.industries;
+  const geographies = sponsors.geographyPriority;
+
+  for (const values of [industries, geographies]) {
+    if (!Array.isArray(values) || values.length === 0 ||
+        values.some(value =>
+          typeof value !== "string" || !value.trim()
+        )) {
+      throw new Error("INVALID_DISCOVERY_RESEARCH_CONTEXT");
+    }
+  }
+
+  const context = {
+    geography: geographies,
+    industries,
     impactThemes: profile.impactThemes
+  };
+
+  const grantQueries = new Set();
+
+  for (const industry of industries) {
+    for (const geography of geographies) {
+      grantQueries.add(
+        `${industry.trim()} grants ${geography.trim()}`
+      );
+    }
+  }
+
+  const grants = [...grantQueries].map(query => ({
+    query,
+    researchLane: "GRANTS",
+    ...context
   }));
+
+  const corporate = keywords.map(keyword => ({
+    query: keyword,
+    researchLane: "CORPORATE_PROGRAMS",
+    ...context
+  }));
+
+  return [...grants, ...corporate];
 }
 
 function buildSearchPlan() {
