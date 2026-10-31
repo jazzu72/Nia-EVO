@@ -83,7 +83,7 @@ const drafts = unique.map((item, index) => ({
     source: item.source
   },
 
-  preparationStatus: "DRAFT_READY_FOR_OWNER",
+  preparationStatus: "DRAFT_REQUIRES_EVIDENCE_REVIEW",
 
   application: {
     executiveSummary: "",
@@ -106,7 +106,7 @@ const drafts = unique.map((item, index) => ({
     ownerSignatureRequired: true
   },
 
-  nextAction: "OWNER_REVIEW_AND_SIGN",
+  nextAction: "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
 
   createdAt: new Date().toISOString()
 }));
@@ -114,7 +114,7 @@ const drafts = unique.map((item, index) => ({
 const output = {
   system: "NIA GRANT DRAFT BUILDER",
   mode: "PREPARATION_ONLY",
-  policy: "DRAFT_READY_FOR_OWNER",
+  policy: "DRAFT_REQUIRES_EVIDENCE_REVIEW",
   count: drafts.length,
   drafts
 };
@@ -128,7 +128,7 @@ console.log("===== TASK 2 / STEP 6 =====");
 console.log("SOURCE RECORDS:", records.length);
 console.log("UNIQUE OPPORTUNITIES:", unique.length);
 console.log("DRAFTS CREATED:", drafts.length);
-console.log("STATUS: DRAFT_READY_FOR_OWNER");
+console.log("STATUS: DRAFT_REQUIRES_EVIDENCE_REVIEW");
 console.log("OWNER REVIEW: REQUIRED");
 console.log("OWNER SIGNATURE: REQUIRED");
 console.log("AUTOMATIC APPROVAL: BLOCKED");
