@@ -66,12 +66,35 @@ function upsertQueue(queue) {
       automaticApprovalAllowed: false,
       ownerApprovalRequired: true,
       ownerSignatureRequired: true,
+      // NIA_FUNDING_RESEARCH_CONTINUITY_V1
+      ...(item.discoveryEvidence ? {
+        discoveryEvidence: item.discoveryEvidence
+      } : {}),
       updatedAt: new Date().toISOString()
     };
 
     const index = registry.opportunities.findIndex(
       x => x.id === id
     );
+
+    // Discovery upserts cannot replace assessment-owned decisions.
+    if (index !== -1) {
+      record.verificationStatus =
+        registry.opportunities[index].verificationStatus || "UNKNOWN";
+    } else {
+      const allowedDiscoveryStatuses = new Set([
+        "UNKNOWN",
+        "REJECTED",
+        "NEEDS_REVIEW",
+        "EVIDENCE_FOUND_REQUIRES_REVIEW",
+        "SOURCE_FOUND_REQUIRES_VERIFICATION",
+        "SOURCE_VERIFIED_EVIDENCE_MISSING",
+        "PARTIAL_EVIDENCE_REQUIRES_REVIEW"
+      ]);
+      if (!allowedDiscoveryStatuses.has(record.verificationStatus)) {
+        record.verificationStatus = "NEEDS_REVIEW";
+      }
+    }
 
     if (index === -1)
       registry.opportunities.push(record);
