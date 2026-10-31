@@ -8,6 +8,11 @@ if (!fs.existsSync(INPUT)) {
   process.exit(1);
 }
 
+if (fs.existsSync(OUTPUT)) {
+  console.error("EXISTING_FILLED_DRAFTS_PROTECTED: refusing to overwrite saved drafts");
+  process.exit(1);
+}
+
 const data = JSON.parse(fs.readFileSync(INPUT, "utf8"));
 const drafts = Array.isArray(data.drafts) ? data.drafts : [];
 
@@ -24,7 +29,7 @@ const filled = drafts.map(draft => {
   return {
     ...draft,
 
-    preparationStatus: "DRAFT_READY_FOR_OWNER",
+    preparationStatus: "DRAFT_REQUIRES_EVIDENCE_REVIEW",
 
     evidence: {
       source: draft.opportunity.source || null,
@@ -34,7 +39,6 @@ const filled = drafts.map(draft => {
     },
 
     application: {
-      ...draft.application,
 
       /*
        * Only fields directly supported by supplied opportunity data
@@ -65,7 +69,8 @@ const filled = drafts.map(draft => {
 
       budgetNarrative:
         draft.opportunity.budgetNarrative ||
-        ""
+          "",
+        ...draft.application
     },
 
     controls: {
@@ -78,7 +83,7 @@ const filled = drafts.map(draft => {
       ownerSignatureRequired: true
     },
 
-    nextAction: "OWNER_REVIEW_AND_SIGN"
+    nextAction: "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE"
   };
 });
 
