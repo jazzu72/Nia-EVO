@@ -31,7 +31,7 @@ function text(v) {
   return String(v ?? '').trim();
 }
 
-function verifyCandidate(candidate = {}) {
+function extractCandidateSignals(candidate = {}) {
   const evidence = candidate.evidence || {};
   const verification = candidate.verification || {};
   const source = candidate.source || {};
@@ -155,6 +155,56 @@ function verifyCandidate(candidate = {}) {
       !deadlineVerified && 'deadline',
       !applicationPathVerified && 'application_path'
     ].filter(Boolean)
+  };
+}
+
+
+function verifyCandidate(candidate = {}) {
+  const extracted = extractCandidateSignals(candidate);
+  const evidence = { ...extracted.evidence };
+
+  evidence.opportunityId = evidence.opportunityId || candidate.opportunityId || null;
+  evidence.opportunityNumber = evidence.opportunityNumber || candidate.opportunityNumber || null;
+
+  let sourceUrlValid = false;
+  try {
+    const url = new URL(extracted.sourceUrl);
+    sourceUrlValid =
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      !url.username && !url.password;
+  } catch {}
+
+  return {
+    ...extracted,
+    evidence,
+    reportedSignals: {
+      source: extracted.sourceVerified,
+      opportunity: extracted.opportunityVerified,
+      eligibility: extracted.eligibilityVerified,
+      deadline: extracted.deadlineVerified,
+      applicationPath: extracted.applicationPathVerified,
+      officialSource: extracted.officialSource
+    },
+    sourceUrlValid,
+    verificationPolicy: "EVIDENCE_ASSESSMENT_REQUIRED_V1",
+    verified: false,
+    sourceVerified: false,
+    opportunityVerified: false,
+    eligibilityVerified: false,
+    deadlineVerified: false,
+    applicationPathVerified: false,
+    officialSource: false,
+    status: sourceUrlValid
+      ? "SOURCE_FOUND_REQUIRES_VERIFICATION"
+      : "UNVERIFIED",
+    missingEvidence: [
+      "trusted_source_assessment",
+      "specific_opportunity_assessment",
+      "applicant_eligibility_assessment",
+      "current_deadline_assessment",
+      "application_route_assessment"
+    ],
+    readinessBlocked: true
   };
 }
 
