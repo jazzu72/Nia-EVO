@@ -8,7 +8,16 @@ const PROFILE_PATH = path.join(
 );
 
 function loadProfile() {
-  return readVaultJSON(PROFILE_PATH);
+  const profile = readVaultJSON(PROFILE_PATH);
+
+  if (!profile || profile.organization?.name !== "House of Jazzu") {
+    throw new Error("PROFILE_BINDING_FAILED");
+  }
+  if (profile.ownerControls?.mode !== "OWNER_REVIEW_ONLY") {
+    throw new Error("OWNER_MODE_FAILURE");
+  }
+
+  return profile;
 }
 
 function fetchJson(url) {
@@ -32,15 +41,27 @@ function fetchJson(url) {
   });
 }
 
-function buildSearchPlan() {
-  const profile = loadProfile();
+function buildSearchPlanFromProfile(profile) {
+  const sponsors = profile.targetSponsors;
+  const keywords = sponsors?.corporateProgramKeywords;
 
-  return profile.targetSponsors.corporateProgramKeywords.map(keyword => ({
+  if (!Array.isArray(keywords) ||
+      keywords.some(keyword =>
+        typeof keyword !== "string" || !keyword.trim()
+      )) {
+    throw new Error("INVALID_DISCOVERY_SEARCH_PLAN");
+  }
+
+  return keywords.map(keyword => ({
     query: keyword,
-    geography: profile.targetSponsors.geographyPriority,
-    industries: profile.targetSponsors.industries,
+    geography: sponsors.geographyPriority,
+    industries: sponsors.industries,
     impactThemes: profile.impactThemes
   }));
+}
+
+function buildSearchPlan() {
+  return buildSearchPlanFromProfile(loadProfile());
 }
 
 async function discover() {
@@ -50,7 +71,7 @@ async function discover() {
     organization: profile.organization.name,
     mode: profile.ownerControls.mode,
     generatedAt: new Date().toISOString(),
-    searchPlan: buildSearchPlan(),
+    searchPlan: buildSearchPlanFromProfile(profile),
     sourcePolicy: {
       requireOfficialUrl: true,
       requireEligibilityEvidence: true,
