@@ -68,6 +68,8 @@ function revenueSnapshot(req, res) {
                 cashCollected: "Not connected to verified payment records",
                 unknownStages: "Excluded from active pipeline pending review"
             },
+            salesReportingVersion: "NIA_CONNECTED_SALES_REPORTING_V1",
+            customerSales: revenue.salesSnapshot(),
             recommendations: [],
             recommendationsStatus: "NOT_COMPUTED"
         });
