@@ -12,7 +12,7 @@
         "agency": null,
         "source": "data/grants/opportunities.json"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -32,7 +32,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -43,7 +43,7 @@
         "agency": null,
         "source": "data/grants/opportunities.json"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -63,7 +63,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -74,7 +74,7 @@
         "agency": null,
         "source": "data/grants/opportunities.json"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -94,7 +94,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -105,7 +105,7 @@
         "agency": null,
         "source": "nsf.gov"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -125,7 +125,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -136,7 +136,7 @@
         "agency": null,
         "source": "sba.gov"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -156,7 +156,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -167,7 +167,7 @@
         "agency": null,
         "source": "grants.gov"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -187,7 +187,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     },
     {
@@ -198,7 +198,7 @@
         "agency": null,
         "source": "virginia.gov"
       },
-      "preparationStatus": "DRAFT_READY_FOR_OWNER",
+      "preparationStatus": "DRAFT_REQUIRES_EVIDENCE_REVIEW",
       "application": {
         "executiveSummary": "",
         "projectDescription": "",
@@ -218,7 +218,7 @@
         "ownerApprovalRequired": true,
         "ownerSignatureRequired": true
       },
-      "nextAction": "OWNER_REVIEW_AND_SIGN",
+      "nextAction": "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE",
       "createdAt": "2026-09-11T13:51:14.857Z"
     }
   ]
