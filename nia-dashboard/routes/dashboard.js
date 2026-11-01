@@ -185,7 +185,9 @@ router.post('/api/tickets/:id/approve', (req, res) => {
       t.submittedAt = new Date().toISOString();
       t.submissionMethod = 'PORTAL';
       t.timeline = (t.timeline || []).concat({ event: 'PORTAL_SUBMISSION_REQUIRED', date: t.submittedAt });
-      saveSubmissions(subs);
+      if (!saveSubmissions(subs)) {
+        return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+      }
       return res.json({ ticket: submissionToTicket(t) });
     }
     const tickets = loadTickets();
@@ -222,7 +224,9 @@ router.post('/api/tickets/:id/confirm', (req, res) => {
     t.confirmation = String(confirmationId).trim();
     t.confirmedAt = new Date().toISOString();
     t.timeline = (t.timeline || []).concat({ event: 'MANUAL_CONFIRMATION_RECORDED', date: t.confirmedAt, confirmationId: t.confirmation });
-    saveSubmissions(subs);
+    if (!saveSubmissions(subs)) {
+      return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+    }
     res.json({ ticket: submissionToTicket(t) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -240,7 +244,9 @@ router.post('/api/tickets/:id/decline', (req, res) => {
       t.status = 'DECLINED';
       t.declinedAt = new Date().toISOString();
       t.timeline = (t.timeline || []).concat({ event: 'DECLINED', date: t.declinedAt });
-      saveSubmissions(subs);
+      if (!saveSubmissions(subs)) {
+        return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+      }
       return res.json({ ticket: submissionToTicket(t) });
     }
     const tickets = loadTickets();
@@ -249,7 +255,9 @@ router.post('/api/tickets/:id/decline', (req, res) => {
     if (t.stage !== 'approval_required') return res.status(409).json({ error: 'Cannot decline from stage ' + t.stage });
     t.stage = 'declined';
     t.updatedAt = new Date().toISOString();
-    saveTickets(tickets);
+    if (!saveTickets(tickets)) {
+      return res.status(500).json({ error: "TICKET_SAVE_FAILED" });
+    }
     res.json({ ticket: t });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
