@@ -10,7 +10,7 @@ const TMP_PATH = path.join(DATA_DIR, '.pipeline.json.tmp');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const BACKUPS_TO_KEEP = 20;
 
-const STAGES = ['discovered', 'analyzed', 'recommended', 'approval_required', 'executed'];
+const STAGES = ['discovered', 'analyzed', 'recommended', 'approval_required', 'authorized', 'executed', 'declined'];
 
 async function ensureDataFile() {
   try {
@@ -105,18 +105,41 @@ async function setStage(id, nextStage, extra = {}) {
 
   const ticket = tickets[idx];
 
-  if ((nextStage === 'executed' || nextStage === 'declined') && ticket.stage !== 'approval_required') {
-    const err = new Error(`Ticket "${id}" is not awaiting approval (currently "${ticket.stage}")`);
+  const requiredFrom = {
+    authorized: ['approval_required'],
+    executed: ['authorized'],
+    declined: ['approval_required', 'authorized']
+  };
+  if (!STAGES.includes(nextStage) ||
+      (requiredFrom[nextStage] &&
+       !requiredFrom[nextStage].includes(ticket.stage)) ||
+      (ticket.stage === 'approval_required' &&
+       !['authorized', 'declined'].includes(nextStage)) ||
+      (ticket.stage === 'authorized' &&
+       !['executed', 'declined'].includes(nextStage)) ||
+      ['executed', 'declined'].includes(ticket.stage)) {
+    const err = new Error('Invalid ticket stage transition');
     err.code = 'INVALID_TRANSITION';
     throw err;
   }
 
+  const now = new Date().toISOString();
   tickets[idx] = {
     ...ticket,
-    stage: nextStage,
-    updatedAt: new Date().toISOString(),
     ...extra,
+    id: ticket.id,
+    stage: nextStage,
+    updatedAt: now,
   };
+
+  if (nextStage === 'authorized') {
+    tickets[idx].authorizedAt = now;
+    delete tickets[idx].executedAt;
+  }
+  if (nextStage === 'executed') {
+    tickets[idx].authorizedAt = ticket.authorizedAt;
+    tickets[idx].executedAt = now;
+  }
 
   await writeTickets(tickets);
   return tickets[idx];

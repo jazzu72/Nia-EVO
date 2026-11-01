@@ -1,12 +1,12 @@
 (function () {
   'use strict';
 
-  const STAGE_ORDER = ['discovered', 'analyzed', 'recommended', 'approval_required', 'executed'];
+  const STAGE_ORDER = ['discovered', 'analyzed', 'recommended', 'approval_required', 'authorized', 'executed'];
   const STAGE_LABEL = {
     discovered: 'Discovered', analyzed: 'Analyzed', recommended: 'Recommended',
-    approval_required: 'Approval Req.', executed: 'Executed', declined: 'Declined',
+    approval_required: 'Approval Req.', authorized: 'Authorized', executed: 'Executed', declined: 'Declined',
   };
-  const ROMAN = { discovered: 'I', analyzed: 'II', recommended: 'III', approval_required: 'IV', executed: 'V' };
+  const ROMAN = { discovered: 'I', analyzed: 'II', recommended: 'III', approval_required: 'IV', authorized: 'V', executed: 'VI' };
 
   let activeStageFilter = null;
 

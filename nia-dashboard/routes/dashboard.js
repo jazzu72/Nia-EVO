@@ -79,7 +79,7 @@ function submissionToTicket(e) {
 }
 
 function summarize(tickets) {
-  const counts = { discovered: 0, analyzed: 0, recommended: 0, approval_required: 0, executed: 0, declined: 0 };
+  const counts = { discovered: 0, analyzed: 0, recommended: 0, approval_required: 0, authorized: 0, executed: 0, declined: 0 };
   let pendingApprovalCount = 0, pendingApprovalValue = 0, oldestPendingAt = null;
   let revenueThisMonth = 0, grantPipelineValue = 0;
   const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
@@ -192,10 +192,17 @@ router.post('/api/tickets/:id/approve', (req, res) => {
     const t = tickets.find(x => x.id === id);
     if (!t) return res.status(404).json({ error: 'Ticket not found' });
     if (t.stage !== 'approval_required') return res.status(409).json({ error: 'Cannot approve from stage ' + t.stage });
-    t.stage = 'executed';
+    t.stage = 'authorized';
     t.updatedAt = new Date().toISOString();
-    t.executedAt = t.updatedAt;
-    saveTickets(tickets);
+    t.authorizedAt = t.updatedAt;
+    delete t.executedAt;
+    t.history = (Array.isArray(t.history) ? t.history : []).concat({
+      event: 'OWNER_AUTHORIZED',
+      date: t.authorizedAt
+    });
+    if (!saveTickets(tickets)) {
+      return res.status(500).json({ error: 'TICKET_SAVE_FAILED' });
+    }
     res.json({ ticket: t });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
