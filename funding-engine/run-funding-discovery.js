@@ -1,64 +1,49 @@
+"use strict";
+
 const discovery = require("./funding-discovery-engine");
-const intake = require("./verified-funding-intake");
 
 async function main() {
+  if (process.argv.slice(2).length !== 0) {
+    throw new Error("UNSUPPORTED_DISCOVERY_PLAN_ARGUMENT");
+  }
+
   const plan = await discovery.discover();
 
-  if (plan.organization !== "House of Jazzu")
+  if (plan.organization !== "House of Jazzu") {
     throw new Error("PROFILE_BINDING_FAILED");
-
-  if (plan.mode !== "OWNER_REVIEW_ONLY")
+  }
+  if (plan.mode !== "OWNER_REVIEW_ONLY") {
     throw new Error("OWNER_MODE_FAILURE");
-
-  const candidates = [];
-
-  for (const item of plan.searchPlan) {
-    candidates.push({
-      name: `DISCOVERY:${item.query}`,
-      source: "DISCOVERY_QUEUE",
-      officialUrl: "",
-      eligibilityEvidence: "",
-      deadlineEvidence: "",
-      fundingAmountEvidence: ""
-    });
+  }
+  if (!Array.isArray(plan.searchPlan) ||
+      plan.searchPlan.some(item =>
+        !item || typeof item.query !== "string" || !item.query.trim()
+      )) {
+    throw new Error("INVALID_DISCOVERY_SEARCH_PLAN");
   }
 
-  const result = intake.intake(candidates);
-
-  if (result.organization !== "House of Jazzu")
-    throw new Error("INTAKE_PROFILE_FAILURE");
-
-  if (result.verifiedCount !== 0)
-    throw new Error("UNVERIFIED_DISCOVERY_ACCEPTED");
-
-  if (result.rejectedCount !== candidates.length)
-    throw new Error("DISCOVERY_QUARANTINE_FAILURE");
-
-  for (const item of result.results) {
-    if (
-      item.verification.verified ||
-      item.submissionAllowed !== false ||
-      item.signingAllowed !== false ||
-      item.financialExecutionAllowed !== false ||
-      item.moneyMovementAllowed !== false ||
-      item.automaticApprovalAllowed !== false ||
-      item.ownerApprovalRequired !== true ||
-      item.ownerSignatureRequired !== true
-    ) {
-      throw new Error("SAFETY_BOUNDARY_FAILURE");
+  console.log(JSON.stringify({
+    organization: plan.organization,
+    mode: plan.mode,
+    operation: "SEARCH_PLAN_ONLY",
+    searchTermCount: plan.searchPlan.length,
+    discoveryPerformed: false,
+    candidatesCreated: 0,
+    intakeWritten: false,
+    nextAction: "EXECUTE_APPROVED_RESEARCH_AND_ASSESS_REAL_SOURCES",
+    safety: {
+      submissionAllowed: false,
+      signingAllowed: false,
+      financialExecutionAllowed: false,
+      moneyMovementAllowed: false,
+      automaticApprovalAllowed: false,
+      ownerApprovalRequired: true,
+      ownerSignatureRequired: true
     }
-  }
-
-  console.log("DISCOVERY_PROFILE: PASS");
-  console.log("DISCOVERY_TERMS:", plan.searchPlan.length);
-  console.log("UNVERIFIED_CANDIDATES:", result.candidateCount);
-  console.log("VERIFIED_ACCEPTED:", result.verifiedCount);
-  console.log("QUARANTINED:", result.rejectedCount);
-  console.log("OWNER_REVIEW_ONLY: PASS");
-  console.log("SAFETY_LOCKS: PASS");
+  }, null, 2));
 }
 
-main().catch(err => {
-  console.error("STEP_175_FAILED:", err.message);
-  process.exit(1);
+main().catch(() => {
+  console.error("DISCOVERY_PLAN_BLOCKED");
+  process.exitCode = 1;
 });

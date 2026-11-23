@@ -79,7 +79,7 @@ function submissionToTicket(e) {
 }
 
 function summarize(tickets) {
-  const counts = { discovered: 0, analyzed: 0, recommended: 0, approval_required: 0, executed: 0, declined: 0 };
+  const counts = { discovered: 0, analyzed: 0, recommended: 0, approval_required: 0, authorized: 0, executed: 0, declined: 0 };
   let pendingApprovalCount = 0, pendingApprovalValue = 0, oldestPendingAt = null;
   let revenueThisMonth = 0, grantPipelineValue = 0;
   const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
@@ -95,7 +95,7 @@ function summarize(tickets) {
       pendingApprovalValue += v;
       if (at && (oldestPendingAt === null || at < oldestPendingAt)) oldestPendingAt = at;
     }
-    if (t.stage === 'executed' && at >= monthStart) revenueThisMonth += v;
+    if (t.stage === 'executed' && t.countsAsRevenue === true && at >= monthStart) revenueThisMonth += v;
     if (t.tier === 'tier2' && t.stage !== 'executed' && t.stage !== 'declined') grantPipelineValue += v;
   }
   return {
@@ -116,6 +116,10 @@ function execState() {
 
 const router = express.Router();
 router.use(express.json());
+router.use('/api', (req, res, next) => {
+  const { requireOwnerAuth } = require(path.join(ROOT, 'owner-auth-middleware'));
+  return requireOwnerAuth(req, res, next);
+});
 router.use(express.static(PUBLIC_DIR));
 
 router.get('/api/health', (_req, res) => {
@@ -181,17 +185,26 @@ router.post('/api/tickets/:id/approve', (req, res) => {
       t.submittedAt = new Date().toISOString();
       t.submissionMethod = 'PORTAL';
       t.timeline = (t.timeline || []).concat({ event: 'PORTAL_SUBMISSION_REQUIRED', date: t.submittedAt });
-      saveSubmissions(subs);
+      if (!saveSubmissions(subs)) {
+        return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+      }
       return res.json({ ticket: submissionToTicket(t) });
     }
     const tickets = loadTickets();
     const t = tickets.find(x => x.id === id);
     if (!t) return res.status(404).json({ error: 'Ticket not found' });
     if (t.stage !== 'approval_required') return res.status(409).json({ error: 'Cannot approve from stage ' + t.stage });
-    t.stage = 'executed';
+    t.stage = 'authorized';
     t.updatedAt = new Date().toISOString();
-    t.executedAt = t.updatedAt;
-    saveTickets(tickets);
+    t.authorizedAt = t.updatedAt;
+    delete t.executedAt;
+    t.history = (Array.isArray(t.history) ? t.history : []).concat({
+      event: 'OWNER_AUTHORIZED',
+      date: t.authorizedAt
+    });
+    if (!saveTickets(tickets)) {
+      return res.status(500).json({ error: 'TICKET_SAVE_FAILED' });
+    }
     res.json({ ticket: t });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -211,7 +224,9 @@ router.post('/api/tickets/:id/confirm', (req, res) => {
     t.confirmation = String(confirmationId).trim();
     t.confirmedAt = new Date().toISOString();
     t.timeline = (t.timeline || []).concat({ event: 'MANUAL_CONFIRMATION_RECORDED', date: t.confirmedAt, confirmationId: t.confirmation });
-    saveSubmissions(subs);
+    if (!saveSubmissions(subs)) {
+      return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+    }
     res.json({ ticket: submissionToTicket(t) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -229,7 +244,9 @@ router.post('/api/tickets/:id/decline', (req, res) => {
       t.status = 'DECLINED';
       t.declinedAt = new Date().toISOString();
       t.timeline = (t.timeline || []).concat({ event: 'DECLINED', date: t.declinedAt });
-      saveSubmissions(subs);
+      if (!saveSubmissions(subs)) {
+        return res.status(500).json({ error: "SUBMISSION_SAVE_FAILED" });
+      }
       return res.json({ ticket: submissionToTicket(t) });
     }
     const tickets = loadTickets();
@@ -238,7 +255,9 @@ router.post('/api/tickets/:id/decline', (req, res) => {
     if (t.stage !== 'approval_required') return res.status(409).json({ error: 'Cannot decline from stage ' + t.stage });
     t.stage = 'declined';
     t.updatedAt = new Date().toISOString();
-    saveTickets(tickets);
+    if (!saveTickets(tickets)) {
+      return res.status(500).json({ error: "TICKET_SAVE_FAILED" });
+    }
     res.json({ ticket: t });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -289,33 +308,6 @@ router.get('/api/tickets/:id/dossier', (req, res) => {
 router.get('/api/grants/:id/fill-plan', (req, res) => {
   const id = req.params.id;
   try {
-    if (!id.startsWith('grant-')) return res.status(400).json({ error: 'Fill-plan only for grants' });
-    const eng = require(path.join(ROOT, 'grants-engine', 'assisted-submit'));
-    res.json({ plan: eng.buildFillPlan(id.slice(6)) });
-  } catch (e) { res.status(e.code === 'NOT_FOUND' ? 404 : 500).json({ error: e.message }); }
-});
-
-router.get('/api/grants/:id/bookmarklet', (req, res) => {
-  try {
-    const eng = require(path.join(ROOT, 'grants-engine', 'assisted-submit'));
-    res.type('text/plain; charset=utf-8').send(eng.buildBookmarklet());
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-router.post('/api/grants/:id/fill-report', (req, res) => {
-  try {
-    const id = req.params.id;
-    const report = Object.assign({ grantId: id, receivedAt: new Date().toISOString() }, req.body || {});
-    const file = path.join(ROOT, 'runtime', 'assist-reports.jsonl');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, JSON.stringify(report) + '\n');
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-router.get('/api/grants/:id/fill-plan', (req, res) => {
-  const id = req.params.id;
-  try {
     if (!id.startsWith('grant-')) return res.status(400).json({ error: 'only for grants' });
     const browser = require(path.join(ROOT, 'browser', 'session'));
     res.json({ plan: browser.buildFillPlan(id.slice(6)) });
@@ -355,7 +347,7 @@ router.post('/api/grants/:id/session', (req, res) => {
 router.post('/api/grants/:id/fill-report', (req, res) => {
   try {
     const audit = require(path.join(ROOT, 'browser', 'audit'));
-    audit.record(Object.assign({ event: 'client.fill_report' }, req.body || {}));
+    audit.record(Object.assign({}, req.body || {}, { event: 'client.fill_report', grantId: req.params.id }));
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

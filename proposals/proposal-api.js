@@ -1,28 +1,22 @@
-const express=require("express");
+"use strict";
 
-const router=express.Router();
+const express = require("express");
+const proposal = require("./proposal-engine");
+const router = express.Router();
 
-const proposal=require("./proposal-engine");
-
-
-
-router.post("/create",(req,res)=>{
-
-    res.json(
-        proposal.createProposal(req.body)
-    );
-
+router.post("/create", (req, res) => {
+  return res.status(410).json({
+    error: "LEGACY_PROPOSAL_CREATION_RETIRED",
+    nextAction: "USE_LINKED_PROPOSAL_WORKFLOW"
+  });
 });
 
-
-
-router.get("/",(req,res)=>{
-
-    res.json(
-        proposal.list()
-    );
-
+router.get("/", (req, res, next) => {
+  try {
+    return res.json(proposal.list());
+  } catch (error) {
+    return next(error);
+  }
 });
 
-
-module.exports=router;
+module.exports = router;

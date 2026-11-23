@@ -3,26 +3,35 @@
 const fs = require('fs');
 const path = require('path');
 
-const PROFILE_PATH = path.join(__dirname, 'funding-profile.json');
+// NIA_CANONICAL_FUNDING_PROFILE_V1
+const { readVaultJSON } = require('../tools/vault-helpers');
+const PROFILE_PATH = path.join(
+  __dirname, '..', 'data', 'funding', 'house-of-jazzu-profile.json'
+);
 const INTAKE_PATH = path.join(
   __dirname, '..', 'data', 'funding', 'verified-funding-intake.json'
 );
 
 function loadProfile() {
-  if (!fs.existsSync(PROFILE_PATH)) {
-    return {
-      organization: { name: 'House of Jazzu' },
-      ownerControls: { mode: 'OWNER_REVIEW_ONLY' }
-    };
+  const profile = readVaultJSON(PROFILE_PATH);
+
+  if (!profile || typeof profile !== 'object' ||
+      Array.isArray(profile) ||
+      !profile.organization ||
+      typeof profile.organization !== 'object' ||
+      Array.isArray(profile.organization) ||
+      profile.organization.name !== 'House of Jazzu') {
+    throw Error('FUNDING_COMPANY_PROFILE_BINDING_FAILED');
   }
-  return JSON.parse(fs.readFileSync(PROFILE_PATH, 'utf8'));
+
+  return profile;
 }
 
 function text(v) {
   return String(v ?? '').trim();
 }
 
-function verifyCandidate(candidate = {}) {
+function extractCandidateSignals(candidate = {}) {
   const evidence = candidate.evidence || {};
   const verification = candidate.verification || {};
   const source = candidate.source || {};
@@ -146,6 +155,56 @@ function verifyCandidate(candidate = {}) {
       !deadlineVerified && 'deadline',
       !applicationPathVerified && 'application_path'
     ].filter(Boolean)
+  };
+}
+
+
+function verifyCandidate(candidate = {}) {
+  const extracted = extractCandidateSignals(candidate);
+  const evidence = { ...extracted.evidence };
+
+  evidence.opportunityId = evidence.opportunityId || candidate.opportunityId || null;
+  evidence.opportunityNumber = evidence.opportunityNumber || candidate.opportunityNumber || null;
+
+  let sourceUrlValid = false;
+  try {
+    const url = new URL(extracted.sourceUrl);
+    sourceUrlValid =
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      !url.username && !url.password;
+  } catch {}
+
+  return {
+    ...extracted,
+    evidence,
+    reportedSignals: {
+      source: extracted.sourceVerified,
+      opportunity: extracted.opportunityVerified,
+      eligibility: extracted.eligibilityVerified,
+      deadline: extracted.deadlineVerified,
+      applicationPath: extracted.applicationPathVerified,
+      officialSource: extracted.officialSource
+    },
+    sourceUrlValid,
+    verificationPolicy: "EVIDENCE_ASSESSMENT_REQUIRED_V1",
+    verified: false,
+    sourceVerified: false,
+    opportunityVerified: false,
+    eligibilityVerified: false,
+    deadlineVerified: false,
+    applicationPathVerified: false,
+    officialSource: false,
+    status: sourceUrlValid
+      ? "SOURCE_FOUND_REQUIRES_VERIFICATION"
+      : "UNVERIFIED",
+    missingEvidence: [
+      "trusted_source_assessment",
+      "specific_opportunity_assessment",
+      "applicant_eligibility_assessment",
+      "current_deadline_assessment",
+      "application_route_assessment"
+    ],
+    readinessBlocked: true
   };
 }
 

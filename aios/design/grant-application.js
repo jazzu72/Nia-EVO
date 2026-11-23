@@ -156,15 +156,7 @@ function loadApplication(id) {
 }
 
 function signApplication(id, ownerNote) {
-  const app = loadApplication(id);
-  if (!app) return null;
-  app.status = "OWNER_SIGNED";
-  app.signed_at = new Date().toISOString();
-  app.owner_note = ownerNote || null;
-  app.safety.submission_blocked = false;
-  app.safety.ready_for_submission = true;
-  fs.writeFileSync(path.join(OUT_DIR, id + ".json"), JSON.stringify(app, null, 2));
-  return app;
+  throw new Error("LEGACY_SIGNING_DISABLED");
 }
 
 function toSubmissionText(app) {

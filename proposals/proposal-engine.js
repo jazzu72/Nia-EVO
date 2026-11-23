@@ -1,95 +1,28 @@
-// NIA Proposal Generation Engine
+"use strict";
 
-const fs = require("fs");
-
+const fs = require("node:fs");
 const DB = "data/proposals.json";
 
-
-function load(){
-
-    if(!fs.existsSync(DB)){
-        fs.mkdirSync("data",{recursive:true});
-        fs.writeFileSync(DB,"[]");
-    }
-
-    return JSON.parse(
-        fs.readFileSync(DB,"utf8")
-    );
-
+function createProposal() {
+  const error = new Error("LEGACY_PROPOSAL_CREATION_RETIRED");
+  error.status = 410;
+  throw error;
 }
 
+function list() {
+  let text;
+  try {
+    text = fs.readFileSync(DB, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
 
-function save(data){
-
-    fs.writeFileSync(
-        DB,
-        JSON.stringify(data,null,2)
-    );
-
+  const rows = JSON.parse(text);
+  if (!Array.isArray(rows)) {
+    throw new Error("INVALID_LEGACY_PROPOSAL_STORE");
+  }
+  return rows;
 }
 
-
-
-function createProposal(prospect){
-
-    let proposals = load();
-
-
-    const proposal = {
-
-        id:"PROP-"+Date.now(),
-
-        company:
-            prospect.company || "Unknown",
-
-        contact:
-            prospect.contact || "",
-
-        service:
-            prospect.service || "Nia AI Automation",
-
-        value:
-            prospect.value || 1000,
-
-
-        status:"draft",
-
-
-        summary:
-        `Nia Capital OS proposes AI automation services 
-        designed to reduce operating costs, improve 
-        productivity, and increase revenue for ${prospect.company}.`,
-
-
-        created:
-            new Date().toISOString()
-
-    };
-
-
-    proposals.push(proposal);
-
-    save(proposals);
-
-
-    return proposal;
-
-}
-
-
-
-function list(){
-
-    return load();
-
-}
-
-
-
-module.exports={
-
-createProposal,
-
-list
-
-};
+module.exports = { createProposal, list };

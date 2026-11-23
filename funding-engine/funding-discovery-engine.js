@@ -1,3 +1,4 @@
+const { readVaultJSON } = require("../tools/vault-helpers");
 const https = require("https");
 const fs = require("fs");
 const path = require("path");
@@ -7,7 +8,16 @@ const PROFILE_PATH = path.join(
 );
 
 function loadProfile() {
-  return JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+  const profile = readVaultJSON(PROFILE_PATH);
+
+  if (!profile || profile.organization?.name !== "House of Jazzu") {
+    throw new Error("PROFILE_BINDING_FAILED");
+  }
+  if (profile.ownerControls?.mode !== "OWNER_REVIEW_ONLY") {
+    throw new Error("OWNER_MODE_FAILURE");
+  }
+
+  return profile;
 }
 
 function fetchJson(url) {
@@ -31,15 +41,62 @@ function fetchJson(url) {
   });
 }
 
-function buildSearchPlan() {
-  const profile = loadProfile();
+function buildSearchPlanFromProfile(profile) {
+  const sponsors = profile.targetSponsors;
+  const keywords = sponsors?.corporateProgramKeywords;
 
-  return profile.targetSponsors.corporateProgramKeywords.map(keyword => ({
-    query: keyword,
-    geography: profile.targetSponsors.geographyPriority,
-    industries: profile.targetSponsors.industries,
+  if (!Array.isArray(keywords) ||
+      keywords.some(keyword =>
+        typeof keyword !== "string" || !keyword.trim()
+      )) {
+    throw new Error("INVALID_DISCOVERY_SEARCH_PLAN");
+  }
+
+  const industries = sponsors.industries;
+  const geographies = sponsors.geographyPriority;
+
+  for (const values of [industries, geographies]) {
+    if (!Array.isArray(values) || values.length === 0 ||
+        values.some(value =>
+          typeof value !== "string" || !value.trim()
+        )) {
+      throw new Error("INVALID_DISCOVERY_RESEARCH_CONTEXT");
+    }
+  }
+
+  const context = {
+    geography: geographies,
+    industries,
     impactThemes: profile.impactThemes
+  };
+
+  const grantQueries = new Set();
+
+  for (const industry of industries) {
+    for (const geography of geographies) {
+      grantQueries.add(
+        `${industry.trim()} grants ${geography.trim()}`
+      );
+    }
+  }
+
+  const grants = [...grantQueries].map(query => ({
+    query,
+    researchLane: "GRANTS",
+    ...context
   }));
+
+  const corporate = keywords.map(keyword => ({
+    query: keyword,
+    researchLane: "CORPORATE_PROGRAMS",
+    ...context
+  }));
+
+  return [...grants, ...corporate];
+}
+
+function buildSearchPlan() {
+  return buildSearchPlanFromProfile(loadProfile());
 }
 
 async function discover() {
@@ -49,7 +106,7 @@ async function discover() {
     organization: profile.organization.name,
     mode: profile.ownerControls.mode,
     generatedAt: new Date().toISOString(),
-    searchPlan: buildSearchPlan(),
+    searchPlan: buildSearchPlanFromProfile(profile),
     sourcePolicy: {
       requireOfficialUrl: true,
       requireEligibilityEvidence: true,

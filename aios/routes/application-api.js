@@ -38,10 +38,12 @@ router.get("/submission/:id", function (req, res) {
 });
 
 router.post("/sign/:id", function (req, res) {
-  const body = req.body || {};
-  const app = apps.signApplication(req.params.id, body.owner_note);
-  if (!app) return res.status(404).json({ ok: false, error: "not_found" });
-  res.json({ ok: true, application: { application_id: app.application_id, status: app.status, signed_at: app.signed_at } });
+  return res.status(409).json({
+    ok: false,
+    error: "LEGACY_SIGNING_DISABLED",
+    signingAllowed: false,
+    submissionAllowed: false
+  });
 });
 
 module.exports = router;

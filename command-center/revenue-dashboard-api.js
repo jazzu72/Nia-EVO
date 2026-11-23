@@ -68,6 +68,8 @@ function revenueSnapshot(req, res) {
                 cashCollected: "Not connected to verified payment records",
                 unknownStages: "Excluded from active pipeline pending review"
             },
+            salesReportingVersion: "NIA_CONNECTED_SALES_REPORTING_V1",
+            customerSales: revenue.salesSnapshot(),
             recommendations: [],
             recommendationsStatus: "NOT_COMPUTED"
         });
@@ -101,38 +103,15 @@ router.get("/revenue/queue",(req,res)=>{
 
 
 // Add Revenue Task
-router.post("/revenue/task",(req,res)=>{
-
-
-    const task={
-
-        id:"TASK-"+Date.now(),
-
-        type:"REVENUE",
-
-        instruction:req.body.instruction || 
-        "Find new customers",
-
-        priority:req.body.priority || 
-        "NORMAL",
-
-        status:"pending",
-
-        created:new Date().toISOString()
-
-    };
-
-
-    res.json({
-
-        success:true,
-
-        task
-
-    });
-
-
+router.post("/revenue/task", (req, res) => {
+  return res.status(501).json({
+    success: false,
+    error: "REVENUE_TASK_CREATION_NOT_IMPLEMENTED",
+    persisted: false,
+    queued: false,
+    executionAuthorized: false,
+    nextAction: "OWNER_REVIEW_REQUIRED_NO_TASK_CREATED"
+  });
 });
-
 
 module.exports = router;

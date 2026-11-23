@@ -126,7 +126,7 @@ router.put("/grant-drafts/:draftId", (req, res) => {
     /*
      * Reassert safety controls after every save.
      */
-    current.preparationStatus = "DRAFT_READY_FOR_OWNER";
+    current.preparationStatus = "DRAFT_REQUIRES_EVIDENCE_REVIEW";
 
     current.controls = {
       ...(current.controls || {}),
@@ -141,7 +141,7 @@ router.put("/grant-drafts/:draftId", (req, res) => {
       ownerSignatureRequired: true
     };
 
-    current.nextAction = "OWNER_REVIEW_AND_SIGN";
+    current.nextAction = "COMPLETE_DRAFT_AND_VERIFY_EVIDENCE";
     current.updatedAt = new Date().toISOString();
 
     data.drafts[index] = current;
