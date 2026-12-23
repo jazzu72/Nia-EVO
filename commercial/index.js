@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 router.use((req,res,next)=>{
   if(req.path === '/webhook') return next();
-  express.json()(req,res,next);
+  express.json({ limit: "16kb", inflate: false })(req,res,next);
 });
 const __stripeKey = process.env.STRIPE_SECRET_KEY;
 let stripe = null;
@@ -97,7 +98,7 @@ router.post('/create-checkout-session', async (req, res) => {
   }
 });
 
-router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+router.post('/webhook', express.raw({ type: 'application/json', inflate: false, limit: '1mb' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!webhookSecret) {
@@ -124,7 +125,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
   }
 });
 
-router.get('/customer/:id', (req, res) => {
+router.get('/customer/:id', requireOwnerAuth, (req, res) => {
   const fs = require('fs');
   const db = JSON.parse(fs.readFileSync(
     require('path').join(__dirname, 'data', 'customers.json'), 'utf8'

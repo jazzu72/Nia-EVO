@@ -12,6 +12,10 @@ const { requireOwnerAuth } = require("./owner-auth-middleware");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "127.0.0.1";
+
+// NIA_OWNER_AUTH_GUARD_V2 — protect every owner route.
+app.use("/api/owner", requireOwnerAuth);
 
 
 // ============================================================
@@ -520,6 +524,9 @@ const niaCommercialRouter = require("./commercial");
 app.use("/api/commercial", niaCommercialRouter);
 const niaRssRouter = require("./aios/rss/rss-api");
 app.use("/api/rss", niaRssRouter);
+// NIA_EXECUTIVE_OWNER_GUARD_V1
+app.use("/api/executive", require("./owner-auth-middleware").requireOwnerAuth);
+
 app.get("/api/executive/dashboard", async (req,res)=>{
   try{
     const bridge=require("./aios/rss/rss-revenue-bridge");
@@ -553,7 +560,16 @@ app.get("/api/executive/dashboard", async (req,res)=>{
 });
 
 app.use("/commercial", express.static(path.join(__dirname, "commercial/public")));
-app.use(express.json());
+app.use(express.json({ limit: "256kb", inflate: false }));
+// NIA_RESEND_OWNER_GUARD_V1
+app.use("/api/aios/communications/resend", requireOwnerAuth);
+app.use("/api/aios/communications/resend", require("./aios/routes/resend-api"));
+// NIA_GMAIL_OWNER_GUARD_V1
+app.use("/api/aios/communications/gmail", requireOwnerAuth);
+app.use("/api/aios/communications/gmail", require("./aios/routes/gmail-api"));
+
+// NIA_AI_TOOLS_OWNER_GUARD_V1
+app.use("/api/aios/tools", requireOwnerAuth);
 app.use("/api/aios/tools", require("./aios/routes/tool-api"));
 app.get("/api/aios/providers/status",(req,res)=>res.json({ok:true,providers:["public-market"],mode:"READ_ONLY",execution_allowed:false,execution_authorized:false,execution_performed:false,autonomous_execution:false,human_approval_required:true}));
 app.get("/api/aios/tools/status",(req,res)=>res.json({ok:true,service:"aios-tools",mode:"READ_ONLY",execution_allowed:false,execution_authorized:false,execution_performed:false,autonomous_execution:false,human_approval_required:true}));
@@ -561,17 +577,27 @@ console.log("✅ /api/aios/tools loaded");
 app.get("/executive-v2.html", (req, res) => res.sendFile(path.join(__dirname, "dashboard/public/executive-v2.html")));
 app.use(express.static(path.join(__dirname, "public"), { index: false }));
 app.get("/", (_req, res) => res.redirect("/dashboard/index.html"));
-app.use("/api/owner", requireOwnerAuth);
 app.use("/api/owner/chat", require("./nia-chat-api"));
 
 require('./aios/tools/register-core-tools');
 console.log('🧠 NIA AIOS CORE TOOLS LOADED');
 console.log("🏰 Nia Capital OS Booting...");
+// NIA_APPROVALS_OWNER_GUARD_V1 — health remains public.
+app.use("/api/aios/approvals", (req, res, next) => {
+  if (req.path === "/health") return next();
+  return requireOwnerAuth(req, res, next);
+});
 app.use("/api/aios/approvals", require("./aios/approvals/approval-api"));
 console.log("🛡️ /api/aios/approvals loaded");
 // Legacy decision-gate route removed: module is not present in the recovery tree.
 // Decision governance remains provided by decision-engine + action-gate + execution-governor + approval-api.
+// NIA_FUNDING_OWNER_GUARD_V1
+app.use("/api/funding", requireOwnerAuth);
+// NIA_CAPITAL_RADAR_OWNER_GUARD_V1
+app.use("/api/funding/radar", requireOwnerAuth);
 app.use("/api/funding", require("./funding-engine/capital-radar-api"));
+// NIA_ACQUISITION_OWNER_GUARD_V1
+app.use("/api/acquisition", requireOwnerAuth);
 app.use("/api/acquisition", require("./acquisition/acquisition-api"));
 console.log("✅ /api/funding capital radar loaded");
 
@@ -594,25 +620,39 @@ function loadRoute(filePath, endpoint) {
 // ============================================================
 
 // Grants & Funding
+// NIA_GRANTS_OWNER_GUARD_V1
+app.use("/api/grants", requireOwnerAuth);
 loadRoute("./grants-engine/grant-api", "/api/grants");
 loadRoute("./funding/funding-api", "/api/funding");
 
 // Owner & CEO
 loadRoute("./owner-draft-api", "/api/owner");
+// NIA_CEO_OWNER_GUARD_V1
+app.use("/api/ceo", requireOwnerAuth);
 loadRoute("./ceo/grant-dashboard-api", "/api/ceo/dashboard");
+// NIA_CEO_AUTOPILOT_OWNER_GUARD_V1
+app.use("/api/ceo/autopilot", requireOwnerAuth);
 loadRoute("./ceo/grant-autopilot-api", "/api/ceo/autopilot");
 loadRoute("./ceo/decision-api", "/api/ceo/decision");
 loadRoute("./ceo/ceo-api", "/api/ceo");
 
 // Real Estate & Sales
+// NIA_REALESTATE_OWNER_GUARD_V1
+app.use("/api/realestate", requireOwnerAuth);
 loadRoute("./hunter/realestate/realestate-api", "/api/realestate");
+// NIA_SALES_OWNER_GUARD_V1
+app.use("/api/sales", requireOwnerAuth);
 loadRoute("./sales/sales-api", "/api/sales");
+// NIA_SALES_DASHBOARD_OWNER_GUARD_V1
+app.use("/api/sales-dashboard", requireOwnerAuth);
 loadRoute("./sales/sales-dashboard-api", "/api/sales-dashboard");
 // nia-sales endpoints consolidated into ./sales/sales-api
 
 // Acquisition & Conversion
 loadRoute("./acquisition/acquisition-api", "/api/acquisition");
 loadRoute("./acquisition/acquisition-leads-api", "/api/acquisition/leads");
+// NIA_CONVERSION_OWNER_GUARD_V1
+app.use("/api/conversion", requireOwnerAuth);
 loadRoute("./conversion/deal-closer-api", "/api/conversion");
 
 // Autonomous & Autopilot
@@ -621,44 +661,77 @@ loadRoute("./autonomous/autonomous-api", "/api/autonomous");
 loadRoute("./autopilot/autopilot-api", "/api/autopilot");
 
 // Intelligence & Analytics
+// NIA_REVENUE_BRAIN_OWNER_GUARD_V1
+app.use("/api/revenue-brain", requireOwnerAuth);
 loadRoute("./intelligence/revenue-brain-api", "/api/revenue-brain");
+// NIA_INTELLIGENCE_OWNER_GUARD_V1
+app.use("/api/intelligence", requireOwnerAuth);
 loadRoute("./intelligence/hunter-api", "/api/intelligence");
 loadRoute("./intelligence/intelligence-api", "/api/intelligence");
 
 // Reports & Insights
+// NIA_BRIEFING_OWNER_GUARD_V1
+app.use("/api/briefing", requireOwnerAuth);
 loadRoute("./reports/revenue-briefing-api", "/api/briefing");
+// NIA_REVENUE_OWNER_GUARD_V1
+app.use("/api/revenue", requireOwnerAuth);
 loadRoute("./revenue/intelligence-api", "/api/revenue/intelligence");
 
 // Command Center & Executive
 loadRoute("./command-center/executive-api", "/api/executive");
+// NIA_COMMAND_OWNER_GUARD_V1
+app.use("/api/command", (req, res, next) => {
+  if (req.path === "/health") return next();
+  return requireOwnerAuth(req, res, next);
+});
 loadRoute("./command-center/executive-dashboard-api", "/api/command");
 loadRoute("./command-center/revenue-dashboard-api", "/api/command");
 
 // Chief of Staff
+app.use("/api/chief", requireOwnerAuth);
 loadRoute("./chief-of-staff/chief-api", "/api/chief");
 
 // Outreach & Engagement
+// NIA_OUTREACH_OWNER_GUARD_V1
+app.use("/api/outreach", requireOwnerAuth);
 loadRoute("./outreach/outreach-api", "/api/outreach");
 loadRoute("./outreach/outreach-execution-api", "/api/outreach/execution");
 
 // Cashflow & Finances
+// NIA_CASHFLOW_OWNER_GUARD_V1
+app.use("/api/cashflow", requireOwnerAuth);
 loadRoute("./cashflow/cashflow-api", "/api/cashflow");
 
 // Revenue & Operations
 loadRoute("./revenue/revenue-api", "/api/revenue");
+// NIA_PROSPECTS_OWNER_GUARD_V1
+app.use("/api/prospects", requireOwnerAuth);
 loadRoute("./revenue/prospects/prospect-api", "/api/prospects");
 loadRoute("./revenue/automation/automation-api", "/api/revenue/automation");
 loadRoute("./revenue/conversion/conversion-api", "/api/conversion");
+// NIA_PROPOSALS_OWNER_GUARD_V1
+app.use("/api/proposals", requireOwnerAuth);
 loadRoute("./revenue/proposals/proposal-api", "/api/proposals");
+// NIA_OPERATOR_OWNER_GUARD_V1
+app.use("/api/operator", requireOwnerAuth);
 loadRoute("./revenue/operator/operator-api", "/api/operator");
+// NIA_FOLLOWUP_OWNER_GUARD_V1
+app.use("/api/followup", requireOwnerAuth);
 loadRoute("./revenue/followup/followup-api", "/api/followup");
 
 // Opportunities & Router
+// NIA_OPPORTUNITIES_OWNER_GUARD_V1
+app.use("/api/opportunities", requireOwnerAuth);
 loadRoute("./opportunities/opportunity-api", "/api/opportunities");
+// NIA_ROUTER_OWNER_GUARD_V1
+app.use("/api/router", requireOwnerAuth);
 loadRoute("./router/opportunity-router-api", "/api/router");
 
 // Memory & Dashboard
+app.use("/api/memory", requireOwnerAuth);
 loadRoute("./memory/memory-api", "/api/memory");
+// NIA_DASHBOARD_OWNER_GUARD_V1
+app.use("/api/dashboard", requireOwnerAuth);
 loadRoute("./dashboard/dashboard-api", "/api/dashboard");
 loadRoute("./proposals/proposal-api", "/api/proposals");
 
@@ -1373,6 +1446,8 @@ app.get("/health", (req, res) => {
 // ============================================================
 app.use("/api/owner/envelope", require("./aios/routes/envelope-api"));
 
+// NIA_CAPITAL_PLAN_OWNER_GUARD_V1
+app.use("/api/capital/plan", requireOwnerAuth);
 app.use("/api/capital/plan", require("./aios/routes/plan-api"));
 
 app.use("/api/owner/outcome", require("./aios/routes/outcome-api"));
@@ -1400,7 +1475,11 @@ app.use("/api/owner/contacts", requireOwnerAuth);
 // Capital engine mount
 app.use("/api/capital", require("./aios/routes/capital-api"));
 // Autonomy gate — T1/T2 unlocked, T4 permanently blocked
+// NIA_AUTONOMY_OWNER_GUARD_V1
+app.use("/api/autonomy", requireOwnerAuth);
 app.use("/api/autonomy", require("./aios/routes/autonomy-api"));
+// NIA_QUANTUM_DASHBOARD_OWNER_GUARD_V1
+app.use("/api/quantum/dashboard", requireOwnerAuth);
 app.use("/api/quantum/dashboard", require("./aios/routes/quantum-dashboard-api"));
 app.use("/api/nia", requireOwnerAuth);
 app.use("/api/nia", require("./aios/routes/nia-chat"));
@@ -1425,10 +1504,13 @@ app.use((req, res) => {
 // ============================================================
 
 app.use((err, req, res, next) => {
-  console.error("Error:", err.message);
-  res.status(500).json({
-    error: "Internal Server Error",
-    message: err.message,
+  const status = Number(err.status || err.statusCode) || 500;
+  const clientError = status >= 400 && status < 500;
+  console.error("Error:", status, err.message);
+  if (res.headersSent) return next(err);
+  res.status(clientError ? status : 500).json({
+    error: clientError ? (err.type || "Bad Request") : "Internal Server Error",
+    message: clientError ? err.message : "Internal Server Error",
     timestamp: new Date().toISOString()
   });
 });
@@ -1437,14 +1519,64 @@ app.use((err, req, res, next) => {
 // START SERVER
 // ============================================================
 
-app.listen(PORT, "0.0.0.0", () => {
+const httpServer = app.listen(PORT, HOST, () => {
   console.log(`\n🚀 Nia Capital OS ONLINE`);
 
-try { require("./aios/design/scheduler").start(); } catch (e) { console.warn("[scheduler] failed:", e.message); }
+if (process.env.NIA_ENABLE_EXECUTIVE_SCHEDULER === "true") {
+  try {
+    require("./aios/design/scheduler").start();
+  } catch (e) {
+    console.warn("[scheduler] failed:", e.message);
+  }
+} else {
+  console.log("[NIA scheduler] held — explicit enablement required");
+}
   console.log(`📍 Listening on port ${PORT}`);
   console.log(`🌍 http://0.0.0.0:${PORT}`);
   console.log(`⏰ Started at ${new Date().toISOString()}\n`);
 });
+
+
+// NIA_GRACEFUL_SHUTDOWN_V1
+let shutdownStarted = false;
+
+function shutdown(signal) {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+
+  console.log("[shutdown] " + signal + " received; stopping scheduler and draining HTTP requests");
+
+  let schedulerError = null;
+  try {
+    require("./aios/design/scheduler").stop();
+  } catch (error) {
+    schedulerError = error;
+    console.error("[shutdown] scheduler stop failed:", error.message);
+  }
+
+  httpServer.close((serverError) => {
+    (async () => {
+      try {
+        const niaChatRoute = require("./aios/routes/nia-chat");
+
+        if (typeof niaChatRoute.closeMemory === "function") {
+          await niaChatRoute.closeMemory();
+        }
+
+        if (schedulerError) throw schedulerError;
+        if (serverError) throw serverError;
+
+        console.log("[shutdown] scheduler, HTTP server, and encrypted memory closed");
+      } catch (error) {
+        console.error("[shutdown] cleanup failed:", error.message);
+        process.exitCode = 1;
+      }
+    })();
+  });
+}
+
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
 
 module.exports = app;
 
