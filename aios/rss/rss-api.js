@@ -1,6 +1,9 @@
 'use strict';
 
 const express = require('express');
+const { requireOwnerAuth } = require('../../owner-auth-middleware');
+
+
 const router = express.Router();
 
 const ingestor = require('./rss-ingestor');
@@ -20,7 +23,7 @@ router.get('/health', (req,res) => {
   });
 });
 
-router.get('/items', (req,res) => {
+router.get('/items', requireOwnerAuth, (req,res) => {
   res.json({
     ok: true,
     items: store.list(req.query.limit),
@@ -28,7 +31,7 @@ router.get('/items', (req,res) => {
   });
 });
 
-router.post('/ingest', async (req,res) => {
+router.post('/ingest', requireOwnerAuth, async (req,res) => {
   try {
     const result = await ingestor.ingestAll();
     res.json({
@@ -55,6 +58,7 @@ router.get('/feed.xml', (req,res) => {
 
 router.get('/feed/:category.xml', (req,res) => {
   const category = String(req.params.category || '').toLowerCase();
+  if (!/^[a-z0-9_-]{1,40}$/.test(category)) return res.status(404).type('text/plain').send('not found');
 
   const all = store.list(1000);
   const filtered = all.filter(x =>
@@ -62,12 +66,16 @@ router.get('/feed/:category.xml', (req,res) => {
   );
 
   const originalList = store.list;
+  let xml;
   store.list = () => filtered.slice(0,100);
-  const xml = publisher.buildFeed({
+  try {
+    xml = publisher.buildFeed({
     title: `Nia Executive OS — ${category}`,
     description: `Nia intelligence feed: ${category}`
   });
-  store.list = originalList;
+  } finally {
+    store.list = originalList;
+  }
 
   res.type('application/rss+xml').send(xml);
 });

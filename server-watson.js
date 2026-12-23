@@ -1575,6 +1575,15 @@ function shutdown(signal) {
   });
 }
 
+process.on("unhandledRejection", (reason) => {
+  console.error("[unhandledRejection]", reason && reason.stack ? reason.stack : reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[uncaughtException]", err && err.stack ? err.stack : err);
+  process.exitCode = 1;
+  setTimeout(() => process.exit(1), 15000).unref();
+  shutdown("uncaughtException");
+});
 process.once("SIGTERM", () => shutdown("SIGTERM"));
 process.once("SIGINT", () => shutdown("SIGINT"));
 
