@@ -1,78 +1,151 @@
-const fs=require("fs");
+'use strict';
 
-const FILE="./grants-engine/submissions.json";
+const fs = require('fs');
+const path = require('path');
 
-function load(){
- if(!fs.existsSync(FILE)) return [];
- return JSON.parse(fs.readFileSync(FILE));
+const DATA_FILE = path.join(__dirname, 'submissions.json');
+
+const DEFAULT_CHECKLIST = [
+  'Executive Summary',
+  'Problem Statement',
+  'Innovation Description',
+  'Milestone Plan',
+  'Budget',
+  'Founder Information',
+  'Financial Documents'
+];
+
+function load() {
+  if (!fs.existsSync(DATA_FILE)) return [];
+
+  const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+
+  if (!Array.isArray(parsed)) {
+    throw new Error('Submission database must contain an array.');
+  }
+
+  return parsed;
 }
 
-function save(data){
- fs.writeFileSync(FILE,JSON.stringify(data,null,2));
+function save(records) {
+  const tempFile = `${DATA_FILE}.${process.pid}.tmp`;
+
+  try {
+    fs.writeFileSync(
+      tempFile,
+      JSON.stringify(records, null, 2),
+      { mode: 0o600 }
+    );
+
+    fs.renameSync(tempFile, DATA_FILE);
+  } catch (error) {
+    try {
+      if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+    } catch (_) {}
+
+    throw error;
+  }
 }
 
-function createSubmission(grant){
+function normalize(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Invalid submission record encountered.');
+  }
 
- const submission={
-   id:"SUB-"+Date.now(),
-   grant:grant.name,
-   amount:grant.amount,
-   company:"House of Jazzu",
-   status:"IN_PROGRESS",
+  const hasChecklist = Array.isArray(record.checklist);
 
-   checklist:[
-    {
-     item:"Executive Summary",
-     status:"COMPLETE"
-    },
-    {
-     item:"Problem Statement",
-     status:"COMPLETE"
-    },
-    {
-     item:"Innovation Description",
-     status:"COMPLETE"
-    },
-    {
-     item:"Milestone Plan",
-     status:"COMPLETE"
-    },
-    {
-     item:"Budget",
-     status:"COMPLETE"
-    },
-    {
-     item:"Founder Information",
-     status:"PENDING"
-    },
-    {
-     item:"Financial Documents",
-     status:"PENDING"
+  const checklist = hasChecklist
+    ? record.checklist.map(item => ({
+        item: String(item.item || 'Unnamed requirement'),
+        status: item.status === 'COMPLETE' ? 'COMPLETE' : 'PENDING'
+      }))
+    : null;
+
+  const completed = checklist
+    ? checklist.filter(item => item.status === 'COMPLETE').length
+    : null;
+
+  const total = checklist ? checklist.length : null;
+
+  return {
+    ...record,
+    schemaVersion: record.schemaVersion || 1,
+    checklist,
+    readiness: checklist && total > 0
+      ? {
+          score: Math.round((completed / total) * 100),
+          completed,
+          total,
+          evidenceAvailable: false
+        }
+      : {
+          score: null,
+          completed: null,
+          total: null,
+          evidenceAvailable: false,
+          assessment: 'INSUFFICIENT_RECORD_DATA'
+        },
+    legacyRecord: !hasChecklist
+  };
+}
+
+function createSubmission(grant) {
+  if (!grant || typeof grant !== 'object') {
+    throw new Error('A grant object is required.');
+  }
+
+  const name = String(grant.name || '').trim();
+  const amount = Number(grant.amount);
+
+  if (!name) throw new Error('Grant name is required.');
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('A valid positive grant amount is required.');
+  }
+
+  const records = load();
+
+  const checklist = DEFAULT_CHECKLIST.map((item, index) => ({
+    item,
+    status: 'PENDING'
+  }));
+
+  const completed = checklist.filter(
+    item => item.status === 'COMPLETE'
+  ).length;
+
+  const submission = {
+    schemaVersion: 2,
+    id: `SUB-${Date.now()}`,
+    grant: name,
+    amount,
+    company: 'House of Jazzu',
+    status: 'IN_PROGRESS',
+    checklist,
+    readinessScore: Math.round(
+      (completed / checklist.length) * 100
+    ),
+    nextAction:
+      'Complete founder information and financial documentation',
+    created: new Date().toISOString(),
+    execution: {
+      submitted: false,
+      executionAuthorized: false,
+      ownerApprovalRequired: true
     }
-   ],
+  };
 
-   readinessScore:71,
+  records.push(submission);
+  save(records);
 
-   nextAction:
-   "Complete founder information and financial documentation",
-
-   created:new Date().toISOString()
- };
-
- const db=load();
- db.push(submission);
- save(db);
-
- return submission;
+  return normalize(submission);
 }
 
-
-function dashboard(){
- return load();
+function dashboard() {
+  return load().map(normalize);
 }
 
-
-module.exports={
- createSubmission,
- dashboard
+module.exports = {
+  createSubmission,
+  dashboard
 };

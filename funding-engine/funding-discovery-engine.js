@@ -1,44 +1,114 @@
-const https = require("https");
-const fs = require("fs");
-const path = require("path");
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
 
 const PROFILE_PATH = path.join(
-  __dirname, "..", "data", "funding", "house-of-jazzu-profile.json"
+  __dirname,
+  '..',
+  'data',
+  'funding',
+  'house-of-jazzu-profile.json'
 );
 
 function loadProfile() {
-  return JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+  return JSON.parse(fs.readFileSync(PROFILE_PATH, 'utf8'));
 }
 
-function fetchJson(url) {
-  return new Promise((resolve, reject) => {
-    https.get(url, {
-      headers: { "User-Agent": "Nia-Capital-OS/1.0" }
-    }, res => {
-      let body = "";
-      res.on("data", chunk => body += chunk);
-      res.on("end", () => {
-        if (res.statusCode < 200 || res.statusCode >= 300) {
-          return reject(new Error(`HTTP_${res.statusCode}`));
-        }
-        try {
-          resolve(JSON.parse(body));
-        } catch {
-          reject(new Error("INVALID_JSON_RESPONSE"));
-        }
-      });
-    }).on("error", reject);
-  });
+function unique(items) {
+  return [...new Set(items.map(x => String(x).trim()).filter(Boolean))];
 }
 
 function buildSearchPlan() {
   const profile = loadProfile();
 
-  return profile.targetSponsors.corporateProgramKeywords.map(keyword => ({
-    query: keyword,
-    geography: profile.targetSponsors.geographyPriority,
-    industries: profile.targetSponsors.industries,
-    impactThemes: profile.impactThemes
+  const base = profile.targetSponsors.corporateProgramKeywords || [];
+  const geography = profile.targetSponsors.geographyPriority || [];
+  const industries = profile.targetSponsors.industries || [];
+  const portfolio = profile.portfolio || [];
+  const themes = profile.impactThemes || [];
+
+  const queries = [];
+
+  /*
+    Broad discovery.
+  */
+  for (const keyword of base) {
+    queries.push(keyword);
+  }
+
+  /*
+    Geography-specific searches.
+  */
+  for (const geo of geography.slice(0, 5)) {
+    for (const keyword of [
+      'small business grant',
+      'technology grant',
+      'startup grant',
+      'innovation grant',
+      'entrepreneurship program',
+      'pitch competition'
+    ]) {
+      queries.push(`${geo} ${keyword}`);
+    }
+  }
+
+  /*
+    Portfolio-specific searches.
+  */
+  for (const product of portfolio) {
+    queries.push(`"${product.name}" funding`);
+    queries.push(`"${product.name}" grant`);
+    queries.push(`"${product.name}" accelerator`);
+    queries.push(`"${product.name}" innovation challenge`);
+  }
+
+  /*
+    Impact-specific searches.
+  */
+  for (const theme of themes) {
+    queries.push(`${theme} technology grant`);
+    queries.push(`${theme} small business funding`);
+    queries.push(`${theme} innovation challenge`);
+  }
+
+  /*
+    Industry-specific searches.
+  */
+  for (const industry of industries.slice(0, 10)) {
+    queries.push(`${industry} startup grant`);
+    queries.push(`${industry} innovation challenge`);
+  }
+
+  /*
+    High-value combinations.
+  */
+  queries.push(
+    'Virginia AI small business grant',
+    'Virginia technology commercialization grant',
+    'Virginia startup competition',
+    'Virginia innovation challenge',
+    'Hampton Roads technology grant',
+    'Hampton Roads entrepreneurship funding',
+    'Norfolk small business technology grant',
+    'financial literacy technology grant youth',
+    'financial education innovation challenge',
+    'AI economic mobility grant',
+    'AI workforce development grant',
+    'quantum technology startup funding',
+    'quantum computing innovation challenge',
+    'edtech financial literacy funding',
+    'EV infrastructure small business grant Virginia',
+    'corporate technology startup challenge',
+    'corporate AI innovation challenge',
+    'corporate financial inclusion challenge'
+  );
+
+  return unique(queries).map(query => ({
+    query,
+    geography,
+    industries,
+    impactThemes: themes
   }));
 }
 
@@ -74,6 +144,5 @@ async function discover() {
 module.exports = {
   loadProfile,
   buildSearchPlan,
-  discover,
-  fetchJson
+  discover
 };

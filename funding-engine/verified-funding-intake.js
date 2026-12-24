@@ -46,7 +46,11 @@ function verifyCandidate(candidate = {}) {
     sourceDomain = sourceUrl ? new URL(sourceUrl).hostname : null;
   } catch {}
 
-  const title = text(candidate.name || candidate.title);
+  const title = text(
+    candidate.name ||
+    candidate.title ||
+    evidence.title
+  );
 
   const sourceVerified = Boolean(
     verification.sourceVerified ||
@@ -58,35 +62,66 @@ function verifyCandidate(candidate = {}) {
     evidence.opportunityId ||
     candidate.opportunityId
   );
+
   const opportunityNumber = text(
     evidence.opportunityNumber ||
     candidate.opportunityNumber
   );
 
+  const solicitationIdentifiers = Array.isArray(
+    candidate.solicitationIdentifiers
+  )
+    ? candidate.solicitationIdentifiers
+    : Array.isArray(evidence.solicitationIdentifiers)
+      ? evidence.solicitationIdentifiers
+      : [];
+
+  const opportunityIdentityType =
+    text(
+      candidate.opportunityIdentityType ||
+      evidence.opportunityIdentityType
+    ) ||
+    (
+      solicitationIdentifiers.length > 0
+        ? 'OFFICIAL_SOLICITATION'
+        : (opportunityId || opportunityNumber
+          ? 'FEDERAL_OPPORTUNITY'
+          : null)
+    );
+
   const opportunityVerified = Boolean(
-    opportunityId || opportunityNumber
+    opportunityId ||
+    opportunityNumber ||
+    solicitationIdentifiers.length > 0
   );
 
   const eligibilityVerified = Boolean(
     verification.eligibilityVerified ||
+    candidate.eligibility ||
     evidence.eligibility ||
+    candidate.eligibilityEvidence ||
     evidence.eligibilityEvidence
   );
 
   const deadlineVerified = Boolean(
     verification.deadlineVerified ||
+    candidate.deadline ||
     evidence.deadline ||
+    candidate.deadlineEvidence ||
     evidence.deadlineEvidence
   );
 
   const applicationPathVerified = Boolean(
     verification.applicationPathVerified ||
+    candidate.applicationPath ||
     evidence.applicationPath ||
+    candidate.applicationEvidence ||
     evidence.applicationEvidence
   );
 
-  const aggregator = /grantportal|instrumentl|federalgrants|grantwatch/i
-    .test(sourceDomain || sourceUrl || '');
+  const aggregator =
+    /grantportal|instrumentl|federalgrants|grantwatch/i
+      .test(sourceDomain || sourceUrl || '');
 
   const officialSource = Boolean(
     candidate.officialSource ||
@@ -116,6 +151,7 @@ function verifyCandidate(candidate = {}) {
     status,
     sourceVerified,
     opportunityVerified,
+    opportunityIdentityType,
     eligibilityVerified,
     deadlineVerified,
     applicationPathVerified,
@@ -127,17 +163,61 @@ function verifyCandidate(candidate = {}) {
 
     evidence: {
       title: evidence.title || title || null,
-      description: evidence.description || null,
-      opportunityId: evidence.opportunityId || null,
-      opportunityNumber: evidence.opportunityNumber || null,
-      eligibility: evidence.eligibility || null,
-      eligibilityEvidence: evidence.eligibilityEvidence || null,
-      deadline: evidence.deadline || null,
-      deadlineEvidence: evidence.deadlineEvidence || null,
-      fundingAmount: evidence.fundingAmount || null,
-      fundingAmountEvidence: evidence.fundingAmountEvidence || null,
-      applicationPath: evidence.applicationPath || null,
-      applicationEvidence: evidence.applicationEvidence || null
+      description: evidence.description || candidate.description || null,
+
+      opportunityId:
+        evidence.opportunityId ||
+        candidate.opportunityId ||
+        null,
+
+      opportunityNumber:
+        evidence.opportunityNumber ||
+        candidate.opportunityNumber ||
+        null,
+
+      solicitationIdentifiers,
+
+      opportunityIdentityType,
+
+      eligibility:
+        evidence.eligibility ||
+        candidate.eligibility ||
+        null,
+
+      eligibilityEvidence:
+        evidence.eligibilityEvidence ||
+        candidate.eligibilityEvidence ||
+        null,
+
+      deadline:
+        evidence.deadline ||
+        candidate.deadline ||
+        null,
+
+      deadlineEvidence:
+        evidence.deadlineEvidence ||
+        candidate.deadlineEvidence ||
+        null,
+
+      fundingAmount:
+        evidence.fundingAmount ||
+        candidate.fundingAmount ||
+        null,
+
+      fundingAmountEvidence:
+        evidence.fundingAmountEvidence ||
+        candidate.fundingAmountEvidence ||
+        null,
+
+      applicationPath:
+        evidence.applicationPath ||
+        candidate.applicationPath ||
+        null,
+
+      applicationEvidence:
+        evidence.applicationEvidence ||
+        candidate.applicationEvidence ||
+        null
     },
 
     missingEvidence: [
@@ -148,7 +228,6 @@ function verifyCandidate(candidate = {}) {
     ].filter(Boolean)
   };
 }
-
 function intake(candidates) {
   const profile = loadProfile();
 

@@ -101,15 +101,59 @@ function addProspect(data){
 }
 
 function calculateScore(data){
-    let score=0;
+    let score = 0;
+    const value = Number(data.value ?? data.estimatedValue) || 0;
+    const contact = String(data.contact || '').trim();
+    const url = String(data.url || '').trim();
+    const description = String(data.description || '').trim();
+    const industry = String(data.industry || data.category || '').trim();
+    const source = String(data.source || '').trim().toLowerCase();
 
-    if(Number(data.value)>=5000) score+=40;
-    else if(Number(data.value)>=1000) score+=20;
+    // Economic value
+    if (value >= 25000) score += 35;
+    else if (value >= 10000) score += 30;
+    else if (value >= 5000) score += 25;
+    else if (value >= 2500) score += 15;
+    else if (value >= 1000) score += 8;
 
-    if(data.industry || data.category) score+=20;
-    if(data.contact) score+=20;
+    // Contactability
+    if (contact) score += 20;
+    if (/@/.test(contact)) score += 5;
+    if (url) score += 10;
 
-    return Math.min(100,score);
+    // Evidence quality
+    if (description.length >= 120) score += 10;
+    else if (description.length >= 50) score += 6;
+    else if (description.length >= 20) score += 3;
+
+    // Specificity
+    if (industry && industry.toLowerCase() !== 'unknown') score += 8;
+    if (String(data.company || '').trim()) score += 5;
+
+    // Source quality
+    if (/official|verified|referral|inbound|crm|rss/.test(source)) score += 7;
+
+    return Math.min(100, score);
+}
+
+function classifyScore(score){
+    const n = Number(score) || 0;
+    return n >= 80 ? 'HOT' : n >= 60 ? 'WARM' : 'COLD';
+}
+
+function rescoreAll(){
+    const prospects = load();
+    const counts = { HOT: 0, WARM: 0, COLD: 0 };
+
+    for (const prospect of prospects) {
+        prospect.score = calculateScore(prospect);
+        prospect.priority = classifyScore(prospect.score);
+        prospect.temperature = classifyScore(prospect.score);
+        counts[prospect.priority]++;
+    }
+
+    fs.writeFileSync(PROSPECT_DB, JSON.stringify(prospects, null, 2));
+    return { total: prospects.length, counts };
 }
 
 function topProspects(limit=10){
@@ -119,6 +163,9 @@ function topProspects(limit=10){
 }
 
 module.exports={
-    addProspect,
-    topProspects
+  addProspect,
+  topProspects,
+  calculateScore,
+  classifyScore,
+  rescoreAll
 };

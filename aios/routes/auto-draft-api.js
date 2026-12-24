@@ -39,7 +39,7 @@ router.post("/run", async function (req, res) {
     const result = await drafter.runAutoDraft({
       daily_cap: body.daily_cap || 5,
       min_confidence: body.min_confidence || 0.6,
-      lanes: body.lanes || ["grants", "customer_revenue", "enterprise_sales"],
+      lanes: body.lanes || ["grants"],
     });
     res.json(result);
   } catch (e) {

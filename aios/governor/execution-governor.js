@@ -16,7 +16,7 @@ const EXECUTION_AUTHORIZED =
   String(process.env.EXECUTION_AUTHORIZED || 'false').toLowerCase() === 'true';
 
 const READ_ONLY_AUTONOMOUS_TOOLS=Object.freeze(new Set(['acquisition_stats','top_prospects','revenue_dashboard','automation_queue','outreach_queue','system_status','list_modules','intelligence_snapshot',
-'rss_revenue_discovery','rss_revenue_sync']));
+'rss_revenue_discovery']));
 
 const GOVERNANCE=Object.freeze({
   execution_allowed:EXECUTION_ALLOWED,
@@ -78,8 +78,111 @@ async function authorize(tool,context={}){
   };
 }
 
+function authorizeResend({ approval, ownerAuthenticated, payload_sha256, claim_id } = {}) {
+  const validDigest =
+    typeof payload_sha256 === 'string' &&
+    /^[a-f0-9]{64}$/.test(payload_sha256);
+
+  const validClaim =
+    typeof claim_id === 'string' &&
+     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claim_id);
+
+  const validApproval =
+    approval &&
+    approval.action_type === 'resend_email' &&
+    approval.provider === 'resend' &&
+    approval.status === 'CLAIMED' &&
+    approval.execution_allowed === true &&
+    approval.execution_authorized === true &&
+    approval.execution_claimed === true &&
+    approval.execution_performed === false &&
+    approval.autonomous_execution === false &&
+    approval.payload_sha256 === payload_sha256 &&
+    approval.claim_id === claim_id;
+
+  if (
+    ownerAuthenticated !== true ||
+    !validDigest ||
+    !validClaim ||
+    !validApproval
+  ) {
+    return {
+      execute: false,
+      reason: 'Resend-specific owner authorization requirements not satisfied',
+      governance: GOVERNANCE
+    };
+  }
+
+  return {
+    execute: true,
+    mode: 'OWNER_BOUND_SINGLE_USE_RESEND',
+    governance: {
+      execution_allowed: true,
+      execution_authorized: true,
+      execution_performed: false,
+      autonomous_execution: false,
+      human_approval_required: true,
+      external_side_effects_allowed: true,
+      scope: 'ONE_RESEND_PAYLOAD_BOUND_TO_ONE_LEDGER_CLAIM'
+    }
+  };
+}
+
+
+function authorizeGmail({ approval, ownerAuthenticated, payload_sha256, claim_id } = {}) {
+  const validDigest =
+    typeof payload_sha256 === 'string' &&
+    /^[a-f0-9]{64}$/.test(payload_sha256);
+
+  const validClaim =
+    typeof claim_id === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claim_id);
+
+  const validApproval =
+    approval &&
+    approval.action_type === 'gmail_email' &&
+    approval.provider === 'gmail' &&
+    approval.status === 'CLAIMED' &&
+    approval.execution_allowed === true &&
+    approval.execution_authorized === true &&
+    approval.execution_claimed === true &&
+    approval.execution_performed === false &&
+    approval.autonomous_execution === false &&
+    approval.payload_sha256 === payload_sha256 &&
+    approval.claim_id === claim_id;
+
+  if (
+    ownerAuthenticated !== true ||
+    !validDigest ||
+    !validClaim ||
+    !validApproval
+  ) {
+    return {
+      execute: false,
+      reason: 'Gmail-specific owner authorization requirements not satisfied',
+      governance: GOVERNANCE
+    };
+  }
+
+  return {
+    execute: true,
+    mode: 'OWNER_BOUND_SINGLE_USE_GMAIL',
+    governance: {
+      execution_allowed: true,
+      execution_authorized: true,
+      execution_performed: false,
+      autonomous_execution: false,
+      human_approval_required: true,
+      external_side_effects_allowed: true,
+      scope: 'ONE_GMAIL_PAYLOAD_BOUND_TO_ONE_LEDGER_CLAIM'
+    }
+  };
+}
+
 module.exports={
   EXECUTION_MODE,
   GOVERNANCE,
-  authorize
+  authorize,
+  authorizeResend,
+  authorizeGmail
 };

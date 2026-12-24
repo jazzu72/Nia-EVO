@@ -6,7 +6,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const llm = require("../../tools/llm");
+
 const envelopes = require("./t2-envelopes");
 const gate = require("../../tools/autonomy-gate");
 const learning = require("./learning");
@@ -54,13 +54,13 @@ async function draftOpportunity(opp, envelope) {
     "Structure: (1) what this is, (2) why House of Jazzu fits, (3) what evidence we still need.",
   ].join("\n");
 
-  const result = await llm.generate(prompt, function () {
+  const result = { generator: "local_template", text: (function () {
     return "Executive Summary\n\n" + (opp.organization || opp.title) + " — a " +
       (opp.lane || "capital") + " opportunity valued at $" + (opp.amount || 0).toLocaleString() +
       " (" + Math.round((opp.probability || 0) * 100) + "% confidence).\n\n" +
       "Why House of Jazzu: NIA Capital Observatory identifies and prepares this submission with owner review required before any action.\n\n" +
       "Evidence required: [TO BE CONFIRMED] eligibility, [TO BE CONFIRMED] deadline, [TO BE CONFIRMED] required documents.";
-  });
+  })() };
 
   return {
     draft_id: "AUTO-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
@@ -117,21 +117,30 @@ async function runAutoDraft(options) {
     return { ok: false, error: "NO_ENVELOPE", message: "Sign an envelope authorizing draft_proposal before running autonomous drafting." };
   }
 
-  // ─── Qualification gate ────────────────────────────────
-  // Only draft for grants that pass the qualification engine.
-  const qResult = qualifier.filterQualified();
-  const qualifiedIds = new Set(qResult.qualified.map(function (g) { return g.id; }));
-
-  // Also check grants currently in our opportunity list against the engine
-  const beforeFilter = eligible.length;
-  const qualifiedEligible = eligible.filter(function (o) {
-    // If opportunity has a matching grant id in the engine, require QUALIFIED
-    if (o.grant_id && !qualifiedIds.has(o.grant_id)) return false;
-    // Otherwise, allow (opportunity came from a source we haven't classified)
-    return true;
+  // ─── FAIL-CLOSED GRANT GATE ─────────────────────────────
+  // Grant opportunities require independent evidence review.
+  // No grant is automatically drafted from the current catalog.
+  const grantOpportunities = eligible.filter(function (o) {
+    return o.lane === "grants";
   });
 
-  console.log("[auto-drafter] qualification gate: " + beforeFilter + " eligible → " + qualifiedEligible.length + " qualified");
+  const qualifiedEligible = eligible.filter(function (o) {
+    return o.lane !== "grants";
+  });
+
+  if (grantOpportunities.length) {
+    log({
+      event: "grant_opportunities_held_for_verification",
+      count: grantOpportunities.length,
+      opportunity_ids: grantOpportunities.map(function (o) { return o.id; })
+    });
+  }
+
+  console.log(
+    "[auto-drafter] fail-closed gate: " +
+    grantOpportunities.length + " grants held; " +
+    qualifiedEligible.length + " non-grant opportunities remain"
+  );
 
   // Daily cap check
   const queue = loadQueue();

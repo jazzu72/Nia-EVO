@@ -4,9 +4,10 @@ const engine =
 require("./outreach-engine");
 
 const router=express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 
 
-router.post("/create",(req,res)=>{
+router.post("/create",requireOwnerAuth,(req,res)=>{
 
     const msg =
     engine.queueOutreach(req.body);
@@ -28,7 +29,7 @@ router.get("/queue",(req,res)=>{
 });
 
 
-router.post("/approve/:id",(req,res)=>{
+router.post("/approve/:id",requireOwnerAuth,(req,res)=>{
 
     const msg =
     engine.approveMessage(req.params.id);

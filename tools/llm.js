@@ -12,10 +12,10 @@ function hasRealKey(k) {
 }
 
 const PROVIDERS = {
-  gemini: false,
+  gemini: hasRealKey(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GOOGLE_API_KEY) && process.env.NIA_ENABLE_GEMINI !== "false",
   openrouter: hasRealKey(process.env.OPENROUTER_API_KEY) && process.env.NIA_ENABLE_OPENROUTER !== "false",
-  huggingface: false,
-  openai: false,
+  huggingface: hasRealKey(process.env.HF_TOKEN) && process.env.NIA_ENABLE_HUGGINGFACE !== "false",
+  openai: hasRealKey(process.env.OPENAI_API_KEY) && process.env.NIA_ENABLE_OPENAI !== "false",
 };
 
 function errorCategory(message) {

@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 
 const discovery = require("./lead-acquisition-engine");
 const acquisition = require("../revenue/acquisition/acquisition-engine");
@@ -72,7 +73,7 @@ router.get("/top", (req, res) => {
   });
 });
 
-router.post("/run", (req, res) => {
+router.post("/run", requireOwnerAuth, (req, res) => {
   try {
     const result = discovery.acquire();
 

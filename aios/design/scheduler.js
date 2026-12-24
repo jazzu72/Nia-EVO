@@ -1,53 +1,135 @@
 /*
-  NIA SCHEDULER — daily autonomous tasks
-  Runs inside the server process. No external cron needed.
-*/
+ * NIA EXECUTIVE SCHEDULER
+ *
+ * Coordinates internal intelligence and owner-review preparation.
+ * No external communications, inbox operations, submissions,
+ * financial transactions, or autonomous execution.
+ */
 
 const cron = require("node-cron");
 const autoDrafter = require("./auto-drafter");
 const weeklyBrief = require("./weekly-brief");
-const ceoLoop = require("./ceo-loop");
 
-let started = false;
-
-function start() {
-  if (started) return;
-  started = true;
-
-  // Auto-draft every day at 6:00 AM
-  cron.schedule("0 6 * * *", async function () {
-    console.log("[scheduler] auto-draft starting");
-    try {
-      const result = await autoDrafter.runAutoDraft({ daily_cap: 5, min_confidence: 0.6 });
-      console.log("[scheduler] auto-draft complete:", JSON.stringify(result));
-    } catch (e) {
-      console.error("[scheduler] auto-draft failed:", e.message);
+const jobs = [];
+const state = {
+  started: false,
+  startedAt: null,
+  jobs: {
+    opportunityDrafting: {
+      schedule: "0 6 * * *",
+      description: "Daily opportunity discovery and internal drafts",
+      running: false,
+      lastStarted: null,
+      lastCompleted: null,
+      lastResult: null,
+      lastError: null
+    },
+    weeklyBrief: {
+      schedule: "0 8 * * 1",
+      description: "Weekly internal executive brief",
+      running: false,
+      lastStarted: null,
+      lastCompleted: null,
+      lastResult: null,
+      lastError: null
     }
-  });
+  }
+};
 
-  // CEO daily loop — 6 AM
-  cron.schedule("0 6 * * *", async function () {
-    console.log("[scheduler] CEO daily loop starting");
-    try {
-      const result = await ceoLoop.runFullDay();
-      console.log("[scheduler] CEO day complete:", JSON.stringify(result));
-    } catch (e) {
-      console.error("[scheduler] CEO loop failed:", e.message);
-    }
-  });
+async function executeJob(name, operation) {
+  const job = state.jobs[name];
 
-  // Weekly brief every Monday 8:00 AM
-  cron.schedule("0 8 * * 1", async function () {
-    console.log("[scheduler] weekly brief starting");
-    try {
-      const result = await weeklyBrief.generateBrief();
-      console.log("[scheduler] weekly brief complete:", result.generator);
-    } catch (e) {
-      console.error("[scheduler] weekly brief failed:", e.message);
-    }
-  });
+  if (!job || job.running) {
+    return { ok: false, reason: "JOB_ALREADY_RUNNING_OR_UNKNOWN" };
+  }
 
-  console.log("[scheduler] started — auto-draft 6am daily, brief Monday 8am");
+  job.running = true;
+  job.lastStarted = new Date().toISOString();
+  job.lastError = null;
+
+  console.log("[NIA scheduler] starting:", name);
+
+  try {
+    const result = await operation();
+    job.lastResult = result;
+    job.lastCompleted = new Date().toISOString();
+
+    console.log("[NIA scheduler] completed:", name);
+    return { ok: true, result };
+  } catch (error) {
+    job.lastError = error.message;
+    job.lastCompleted = new Date().toISOString();
+
+    console.error("[NIA scheduler] failed:", name, error.message);
+    return { ok: false, error: error.message };
+  } finally {
+    job.running = false;
+  }
 }
 
-module.exports = { start };
+function start() {
+  if (state.started) {
+    return getStatus();
+  }
+
+  const definitions = [
+    {
+      name: "opportunityDrafting",
+      operation: () => autoDrafter.runAutoDraft({
+        daily_cap: 5,
+        min_confidence: 0.6
+      })
+    },
+    {
+      name: "weeklyBrief",
+      operation: () => weeklyBrief.generateBrief()
+    }
+  ];
+
+  try {
+    for (const definition of definitions) {
+      const config = state.jobs[definition.name];
+
+      if (!cron.validate(config.schedule)) {
+        throw new Error("Invalid schedule for " + definition.name);
+      }
+
+      const task = cron.schedule(config.schedule, () => {
+        executeJob(definition.name, definition.operation);
+      });
+
+      jobs.push(task);
+    }
+
+    state.started = true;
+    state.startedAt = new Date().toISOString();
+
+    console.log(
+      "[NIA scheduler] started — internal drafting daily, executive brief weekly"
+    );
+
+    return getStatus();
+  } catch (error) {
+    for (const task of jobs.splice(0)) {
+      try { task.stop(); } catch (_) {}
+    }
+
+    state.started = false;
+    throw error;
+  }
+}
+
+function stop() {
+  for (const task of jobs.splice(0)) {
+    try { task.stop(); } catch (_) {}
+  }
+
+  state.started = false;
+  return getStatus();
+}
+
+function getStatus() {
+  return JSON.parse(JSON.stringify(state));
+}
+
+module.exports = { start, stop, getStatus };

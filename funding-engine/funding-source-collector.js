@@ -57,9 +57,9 @@ function extractOpportunityIdentifiers(text, url) {
   const identifiers = [];
 
   const patterns = [
-    /\b(?:funding\s+)?opportunity\s*(?:number|no\.?|id)\s*[:#-]\s*([A-Z]{1,8}[-_][A-Z0-9]{2,30})\b/gi,
+    /\b(?:funding\s+)?opportunity\s*(?:number|no\.?|id)\s*[:#-]\s*([A-Z]{1,12}[-_][A-Z0-9]{2,40})\b/gi,
     /\b(?:funding\s+)?opportunity\s*(?:number|no\.?|id)\s*[:#-]\s*(\d{4,12})\b/gi,
-    /\b(?:grant|funding)\s+(?:opportunity|program)\s*(?:number|no\.?|id)\s*[:#-]\s*([A-Z0-9]{3,30})\b/gi
+    /\b(?:grant|funding)\s+(?:opportunity|program)\s*(?:number|no\.?|id)\s*[:#-]\s*([A-Z0-9][A-Z0-9._-]{2,40})\b/gi
   ];
 
   for (const pattern of patterns) {
@@ -81,22 +81,39 @@ function extractOpportunityIdentifiers(text, url) {
   }
 
   const blocked = new Set([
-    'provides','provide','providing','funding','grant','grants',
-    'opportunity','opportunities','program','programs',
-    'application','applications','apply','applying',
-    'deadline','deadlines','amount','award','awards',
-    'eligible','eligibility','small','business'
+    'provides',
+    'provide',
+    'providing',
+    'funding',
+    'grant',
+    'grants',
+    'opportunity',
+    'opportunities',
+    'program',
+    'programs',
+    'application',
+    'applications',
+    'apply',
+    'applying',
+    'deadline',
+    'deadlines',
+    'amount',
+    'award',
+    'awards',
+    'eligible',
+    'eligibility',
+    'small',
+    'business'
   ]);
 
   const unique = [
     ...new Set(
       identifiers
         .map(cleanText)
-        .filter(x =>
-          x.length >= 3 &&
-          !blocked.has(x.toLowerCase()) &&
-          !/^(zone-benefits|benefits|apply|application|funding|grant)$/i.test(x)
-        )
+        .filter(Boolean)
+        .filter(x => x.length >= 3)
+        .filter(x => !blocked.has(x.toLowerCase()))
+        .filter(x => !/^(zone-benefits|benefits|apply|application|funding|grant)$/i.test(x))
     )
   ];
 
@@ -109,6 +126,39 @@ function extractOpportunityIdentifiers(text, url) {
 
     identifiers: unique
   };
+}
+
+function extractSolicitationIdentifiers(text) {
+  const body = cleanText(text);
+  const identifiers = [];
+
+  const patterns = [
+    /\bFY\s*\d{4}\s+Incentive\s+Program\s+Solicitation\b/gi,
+    /\bFY\s*\d{4}\s+Matching\s+Program\s+Solicitation\b/gi,
+    /\bFY\s*\d{4}\s+STTR\s+Matching\s+Program\s+Solicitation\b/gi,
+
+    /\b(?:RFP|RFA|NOFO|FOA)[-_ ]?[A-Z0-9][A-Z0-9._-]{2,60}\b/gi,
+
+    /\b(?:Notice|Request)\s+for\s+(?:Funding|Applications|Proposals)\b/gi
+  ];
+
+  for (const pattern of patterns) {
+    let match;
+
+    while ((match = pattern.exec(body)) !== null) {
+      const value = cleanText(match[0]);
+
+      if (
+        value.length >= 8 &&
+        value.length <= 160 &&
+        !identifiers.includes(value)
+      ) {
+        identifiers.push(value);
+      }
+    }
+  }
+
+  return identifiers;
 }
 
 async function extractOfficialPdfEvidence(rawHtml, sourceUrl) {
@@ -661,7 +711,8 @@ function collectCandidate(candidate, page) {
     Boolean(
       identifiers.opportunityId ||
       identifiers.opportunityNumber
-    );
+    ) &&
+    solicitationIdentifiers.length === 0;
 
   const hasSolicitation =
     solicitationIdentifiers.length > 0;

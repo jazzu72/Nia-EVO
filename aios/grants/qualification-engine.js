@@ -14,9 +14,14 @@ const STATUS = Object.freeze({
 function qualify(grant, company) {
   company = company || companyProfile;
   const required = grant.requiredEligibility || [];
-  const verified = company.verifiedEligibility || {};
-  const conflicts = [];
-  const unknowns = [];
+    const verified = company.verifiedEligibility || {};
+    const conflicts = [];
+    const publishedRequirements = Array.isArray(grant.requires) ? grant.requires : [];
+    const unknowns = publishedRequirements.map(requirement => ({
+      key: "published_requirement",
+      description: requirement,
+      mustBe: true
+    }));
 
   for (const rule of required) {
     const value = verified[rule.key];
@@ -72,7 +77,8 @@ const grants = [
       { key: "usBased", mustBe: true },
       { key: "smallBusiness", mustBe: true }
     ],
-    source: "DE-FOA-0003612"
+    source: "DE-FOA-0003612",
+            officialUrl: "https://www.energy.gov/science/genesis-mission"
   },
   {
     id: "DOE-QUANTUM-GENESIS-DE-FOA-0003657",
@@ -88,7 +94,8 @@ const grants = [
       { key: "smallBusiness", mustBe: true },
       { key: "forProfit", mustBe: true }
     ],
-    source: "DE-FOA-0003657"
+    source: "DE-FOA-0003657",
+            officialUrl: "https://www.energy.gov/science/quantum-genesis"
   },
   {
     id: "NSF-SBIR-STTR-PHASE1",
@@ -106,15 +113,16 @@ const grants = [
       { key: "under500Employees", mustBe: true }
     ],
     requires: ["SAM.gov registration", "Project Pitch invitation"],
-    source: "NSF 26-510"
+    source: "NSF 26-510",
+            officialUrl: "https://www.nsf.gov/funding/opportunities/small-business-innovation-research-small-business-technology/nsf26-510/solicitation"
   },
   {
     id: "VIPC-LAUNCH-GRANT",
     name: "VIPC Launch Grant",
     funder: "Virginia Innovation Partnership Corporation",
     awardAmount: "$50,000 non-dilutive",
-    applicationStatus: "OPEN",
-    deadline: "Periodic - check VIPC",
+    applicationStatus: "WATCHLIST",
+    deadline: "Cycle 7 expected around 2026-10-01",
     lane: "SMALL_BIZ_TECH",
     technicalFit: ["technology commercialization", "Virginia startup"],
     requiredEligibility: [
@@ -122,15 +130,16 @@ const grants = [
       { key: "forProfit", mustBe: true },
       { key: "smallBusiness", mustBe: true }
     ],
-    source: "vipc.org"
+    source: "https://vipc.org/funding/he-poc/virginia-venture-partners/",
+            officialUrl: "https://vipc.org/funding/virginia-venture-partners/"
   },
   {
     id: "VIPC-CCF-HE-POC",
     name: "VIPC Commonwealth Commercialization Fund - Higher Education POC",
     funder: "Virginia Innovation Partnership Corporation",
     awardAmount: "$75,000-$300,000",
-    applicationStatus: "OPEN",
-    deadline: "2026-06-05",
+    applicationStatus: "WATCHLIST",
+    deadline: "Next RFP expected early December 2026",
     lane: "NSF_SBIR_RD",
     technicalFit: ["advanced technology", "IT", "autonomous systems"],
     requiredEligibility: [
@@ -138,37 +147,40 @@ const grants = [
     ],
     requires: ["Virginia university partnership", "1:1 match"],
     note: "Requires university partner - only fits if partnered",
-    source: "vipc.org"
+    source: "https://vipc.org/funding/he-poc/",
+            officialUrl: "https://vipc.org/funding/he-poc/"
   },
   {
     id: "NSF-AISL",
     name: "NSF Advancing Informal STEM Learning (AISL)",
     funder: "National Science Foundation",
     awardAmount: "$75,000-$3,500,000",
-    applicationStatus: "OPEN",
-    deadline: "Rolling - June 2026 for FY2026",
+    applicationStatus: "CLOSED",
+    deadline: "Archived solicitation; no current 2026 application deadline",
     lane: "MONEY_MUNCHKINS_STEM",
     technicalFit: ["informal STEM learning", "K-12 STEM", "financial literacy"],
     requiredEligibility: [
       { key: "usBased", mustBe: true }
     ],
     note: "Strong fit for Money Munchkins financial literacy program",
-    source: "nsf.gov"
+    source: "nsf.gov",
+            officialUrl: "https://www.nsf.gov/funding/opportunities/aisl-advancing-informal-stem-learning/504793/nsf24-601/solicitation"
   },
   {
     id: "TOSHIBA-STEAM-GRANTS",
     name: "Toshiba America Foundation STEM Grants",
     funder: "Toshiba America Foundation",
     awardAmount: "$1,000-$5,000",
-    applicationStatus: "OPEN",
+    applicationStatus: "WATCHLIST",
     deadline: "2026-10-01",
     lane: "MONEY_MUNCHKINS_STEM",
     technicalFit: ["K-12 STEM", "project-based learning", "financial literacy"],
     requiredEligibility: [
       { key: "usBased", mustBe: true }
     ],
-    note: "Small but fast - classroom-level fit for Money Munchkins",
-    source: "toshiba.com/taf"
+    note: "Teacher/classroom-focused grant; requires eligible educator or qualifying education partner",
+    source: "toshiba.com/taf",
+            officialUrl: "https://toshiba.com/taf/"
   },
   {
     id: "GOVA-REGION2",
@@ -176,21 +188,22 @@ const grants = [
     funder: "GO Virginia / Virginia DHCD",
     awardAmount: "$1.5M pool - up to $250K planning",
     applicationStatus: "OPEN",
-    deadline: "2026-09-11",
+    deadline: "2026-12-03",
     lane: "VIRGINIA_ECONOMIC_DEV",
     technicalFit: ["IT/engineering services/emerging technology", "workforce development"],
     requiredEligibility: [
       { key: "virginiaBased", mustBe: true }
     ],
-    note: "Requires collaboration between business, education, government",
-    source: "cece.vt.edu/GOVAR2"
+    note: "Requires regional collaboration; contact Region 2 staff before pursuing",
+    source: "cece.vt.edu/GOVAR2",
+            officialUrl: "https://cece.vt.edu/GOVAR2/RequestforProposals.html"
   },
   {
     id: "NORFOLK-CAP",
     name: "City of Norfolk Capital Access Program",
     funder: "City of Norfolk Economic Development",
     awardAmount: "Varies - affordable financing",
-    applicationStatus: "OPEN",
+    applicationStatus: "WATCHLIST",
     deadline: "Rolling since 2026-07-21",
     lane: "VIRGINIA_ECONOMIC_DEV",
     technicalFit: ["small business growth", "local Norfolk business"],
@@ -200,7 +213,8 @@ const grants = [
       { key: "smallBusiness", mustBe: true }
     ],
     requires: ["Norfolk business license", "Mandatory workshop"],
-    source: "norfolkdevelopment.com"
+    source: "norfolkdevelopment.com",
+            officialUrl: "https://norfolkdevelopment.com/capital-access-program/"
   },
   {
     id: "HRCF-COMMUNITY",
@@ -215,7 +229,8 @@ const grants = [
       { key: "hamptonRoadsBased", mustBe: true }
     ],
     note: "Nonprofit focus - fits Money Munchkins if structured as nonprofit arm",
-    source: "hamptonroadscf.org"
+    source: "hamptonroadscf.org",
+            officialUrl: "https://hamptonroadscf.org/"
   },
   {
     id: "VA-CATALYST-R20",
@@ -230,7 +245,8 @@ const grants = [
       { key: "virginiaBased", mustBe: true }
     ],
     requires: ["Two Virginia university partners", "1:1 match"],
-    source: "virginiacatalyst.org"
+    source: "virginiacatalyst.org",
+            officialUrl: "https://www.virginiacatalyst.org/apply.html"
   }
 ];
 

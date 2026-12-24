@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 
 const grantConnector = require("../grants-engine/grant-connector");
 const grantDecision = require("../grants-engine/grant-decision-connector");
@@ -22,7 +23,7 @@ router.get("/grants", (req,res)=>{
 });
 
 
-router.post("/grants/execute",(req,res)=>{
+router.post("/grants/execute",requireOwnerAuth,(req,res)=>{
 
   const result = grantDecision.executeGrantStrategy();
 

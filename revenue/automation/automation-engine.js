@@ -86,6 +86,30 @@ function run(){
 
 
 
+
+function createAction(task = {}){
+
+    const actions = load();
+
+    const action = {
+        id:"ACTION-"+Date.now(),
+        type:task.type || "REVENUE_TASK",
+        priority:task.priority || "NORMAL",
+        instruction:task.instruction || "Generate revenue",
+        status:"pending",
+        created:new Date().toISOString()
+    };
+
+    actions.push(action);
+
+    fs.writeFileSync(
+        DB,
+        JSON.stringify(actions,null,2)
+    );
+
+    return action;
+}
+
 function queue(){
 
     return load();
@@ -95,5 +119,6 @@ function queue(){
 
 module.exports={
     run,
+    createAction,
     queue
 };

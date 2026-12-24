@@ -90,7 +90,7 @@ router.get('/', (req, res) => {
   });
 });
 
-router.post('/daily-cycle', async (req,res) => {
+router.post('/daily-cycle', requireOwnerAuth, async (req,res) => {
   try {
     const fabric=require('../tools/tool-fabric');
     const result=await fabric.execute('daily_operating_cycle',{},{
@@ -128,6 +128,13 @@ router.post('/execute-approved', requireOwnerAuth, async (req, res) => {
         owner_authenticated: req.ownerAuthenticated === true
       }
     });
+
+    if (result.status === 'execution_recording_failed') {
+      return res.status(500).json({
+        ok: false,
+        ...result
+      });
+    }
 
     return res
       .status((result.status === 'authorization_required' || result.status === 'approval_required') ? 202 : 200)

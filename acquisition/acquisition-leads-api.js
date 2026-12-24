@@ -5,9 +5,10 @@ require("./intelligence/lead-generator");
 
 
 const router=express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 
 
-router.post("/generate",(req,res)=>{
+router.post("/generate",requireOwnerAuth,(req,res)=>{
 
     res.json(
         engine.generateLead(req.body)

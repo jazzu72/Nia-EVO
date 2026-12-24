@@ -33,39 +33,18 @@ function saveQueue(q) {
   fs.writeFileSync(QUEUE_FILE, JSON.stringify(q, null, 2));
 }
 
-// ─── SEND EMAIL (via Resend) ────────────────────────────────
+// ─── SEND EMAIL (Resend — governed execution required) ────────
 async function sendEmail(spec) {
-  const decision = envelopes.checkEnvelope("send_email", 0, { to: spec.to });
-  if (!decision.allowed) {
-    return { ok: false, blocked: true, reason: decision.reason, envelope: decision };
-  }
-
-  const key = process.env.RESEND_API_KEY;
-  if (!key || key.length < 10 || key.indexOf("XXXXX") !== -1) {
-    return { ok: false, blocked: true, reason: "RESEND_API_KEY not configured" };
-  }
-
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { "authorization": "Bearer " + key, "content-type": "application/json" },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
-        from: spec.from || "Nia <nia@houseofjazzu.com>",
-        to: spec.to,
-        subject: spec.subject,
-        text: spec.body,
-        reply_to: spec.reply_to || "lesane1972@gmail.com"
-      })
-    });
-    const j = await r.json();
-    const result = { ok: r.ok, status: r.status, id: j.id || null, error: r.ok ? null : (j.message || "unknown") };
-    log({ event: "send_email", to: spec.to, subject: spec.subject, result: result });
-    return result;
-  } catch (e) {
-    log({ event: "send_email_failed", to: spec.to, error: e.message });
-    return { ok: false, error: e.message };
-  }
+  return {
+    ok: false,
+    blocked: true,
+    reason: "GOVERNED_EXECUTION_REQUIRED",
+    execution_allowed: false,
+    execution_authorized: false,
+    execution_performed: false,
+    autonomous_execution: false,
+    human_approval_required: true
+  };
 }
 
 // ─── QUEUE GRANT SUBMISSION ─────────────────────────────────
@@ -163,4 +142,19 @@ function markSent(id) {
   return item;
 }
 
-module.exports = { sendEmail, queueGrantSubmission, sendRealEstateInquiry, draftOutreach, listQueue, markSent };
+
+// ─── GMAIL SMTP SENDER — DISABLED PENDING GOVERNED EXECUTION ──
+async function sendViaGmail(spec) {
+  return {
+    ok: false,
+    blocked: true,
+    reason: "GOVERNED_EXECUTION_REQUIRED",
+    execution_allowed: false,
+    execution_authorized: false,
+    execution_performed: false,
+    autonomous_execution: false,
+    human_approval_required: true
+  };
+}
+
+module.exports = { sendEmail, sendViaGmail, queueGrantSubmission, sendRealEstateInquiry, draftOutreach, listQueue, markSent };

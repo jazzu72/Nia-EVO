@@ -1,39 +1,50 @@
-const readiness=require("./submission-status");
-const execution=require("./grant-execution-bridge");
+'use strict';
 
-function evaluateFunding(){
+const readiness = require('./submission-status');
 
- const status=readiness.getStatus();
+function evaluateFunding() {
+  const status = readiness.getStatus();
 
- let decision="";
+  let decision;
+  let reason;
 
- if(status.status==="NO_SUBMISSIONS"){
-   decision="CREATE_GRANT_PACKAGE";
- }
+  if (status.status === 'NO_SUBMISSIONS') {
+    decision = 'PREPARE_GRANT_PACKAGE';
+    reason = 'No submission record exists.';
+  } else {
+    const score = Number.parseFloat(
+      String(status.readiness?.score ?? '')
+    );
 
- else if(parseInt(status.readiness.score)<90){
-   decision="COMPLETE_REQUIREMENTS";
- }
+    if (!Number.isFinite(score)) {
+      decision = 'REVIEW_READINESS_DATA';
+      reason = 'Readiness score is missing or invalid.';
+    } else if (score < 90) {
+      decision = 'COMPLETE_REQUIREMENTS';
+      reason = 'Outstanding requirements remain.';
+    } else {
+      decision = 'READY_FOR_OWNER_REVIEW';
+      reason = 'Checklist threshold reached; independent verification and owner approval remain required.';
+    }
+  }
 
- else{
-   decision="READY_FOR_SUBMISSION";
- }
-
- return {
-   system:"NIA FUNDING STATE ENGINE",
-   status:"ACTIVE",
-
-   decision,
-
-   grantStatus:status,
-
-   execution:execution.executeFundingDecision(),
-
-   timestamp:new Date().toISOString()
- };
+  return {
+    system: 'NIA FUNDING STATE ENGINE',
+    status: 'READ_ONLY_ASSESSMENT',
+    decision,
+    reason,
+    grantStatus: status,
+    execution: {
+      status: 'NOT_EXECUTED',
+      execution_performed: false,
+      execution_allowed: false,
+      execution_authorized: false,
+      autonomous_execution: false,
+      external_side_effects_allowed: false,
+      human_approval_required: true
+    },
+    timestamp: new Date().toISOString()
+  };
 }
 
-
-module.exports={
- evaluateFunding
-};
+module.exports = { evaluateFunding };

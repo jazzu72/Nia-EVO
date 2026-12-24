@@ -35,7 +35,7 @@ fabric.register(
 
 const rssRevenue = require('../rss/rss-revenue-bridge');
 const acquisition = require('../../revenue/acquisition/acquisition-engine');
-const automation = require('../../revenue/automation-engine');
+const automation = require('../../revenue/automation/automation-engine');
 const conversion = require('../../revenue/conversion/conversion-engine');
 const outreach = require('../../revenue/outreach/outreach-engine');
 
@@ -118,7 +118,7 @@ fabric.register('rss_revenue_discovery', async (args = {}) =>
 
 fabric.register('rss_revenue_sync', async (args = {}) =>
   rssRevenue.sync(Number(args.limit) || 100), {
-  risk: 'low',
+  risk: 'medium',
   description: 'Synchronize approved RSS intelligence into the acquisition pipeline'
 });
 

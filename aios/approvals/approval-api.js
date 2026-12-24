@@ -8,6 +8,150 @@ const { requireOwnerAuth } = require('../../owner-auth-middleware');
 
 router.use(express.json());
 
+
+/*
+ * Shared read-only approval-ledger integrity assessment.
+ * Verifies the anchored prefix and identifies later unanchored records.
+ * Does not write to the ledger or anchor.
+ */
+function assessLedgerIntegrity() {
+  const fs = require('fs');
+  const crypto = require('crypto');
+  const ledgerPath = ledger.LEDGER;
+  const anchorPath = ledgerPath.replace(/\.jsonl$/i, '.anchor.json');
+
+  const result = {
+    ok: false,
+    integrity: 'UNAVAILABLE',
+    ledger_lines: 0,
+    anchored_lines: null,
+    computed_hash: null,
+    anchored_hash: null,
+    structural_issues: [],
+    records: []
+  };
+
+  if (!fs.existsSync(ledgerPath)) {
+    result.error = 'Approval ledger is missing';
+    return result;
+  }
+
+  let lines;
+  try {
+    lines = fs.readFileSync(ledgerPath, 'utf8')
+      .split(/\r?\n/)
+      .filter(line => line.trim().length > 0);
+    result.ledger_lines = lines.length;
+  } catch (error) {
+    result.integrity = 'ERROR';
+    result.error = 'Unable to read approval ledger: ' + error.message;
+    return result;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    try {
+      result.records.push(JSON.parse(lines[i]));
+    } catch (error) {
+      result.integrity = 'ERROR';
+      result.error = 'Malformed JSON at ledger line ' + (i + 1);
+      result.error_detail = error.message;
+      return result;
+    }
+  }
+
+  for (let i = 0; i < result.records.length; i++) {
+    const record = result.records[i];
+    const line = i + 1;
+
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      result.structural_issues.push({
+        line,
+        issue: 'Record must be a JSON object'
+      });
+      continue;
+    }
+
+    if (typeof record.type !== 'string' || !record.type.trim()) {
+      result.structural_issues.push({
+        line,
+        issue: 'Missing or invalid event type'
+      });
+    }
+
+    if (
+      ['APPROVAL_REQUESTED', 'APPROVAL_DECISION',
+       'EXECUTION_AUTHORIZATION', 'EXECUTION_PERFORMED'].includes(record.type) &&
+      (typeof record.approval_id !== 'string' || !record.approval_id.trim())
+    ) {
+      result.structural_issues.push({
+        line,
+        issue: 'Approval lifecycle event is missing approval_id'
+      });
+    }
+  }
+
+  if (!fs.existsSync(anchorPath)) {
+    result.integrity = 'UNAVAILABLE';
+    result.error = 'Approval ledger anchor is missing';
+    return result;
+  }
+
+  let anchor;
+  try {
+    anchor = JSON.parse(fs.readFileSync(anchorPath, 'utf8'));
+  } catch (error) {
+    result.integrity = 'ERROR';
+    result.error = 'Unable to parse approval ledger anchor: ' + error.message;
+    return result;
+  }
+
+  if (
+    !anchor ||
+    anchor.algorithm !== 'SHA-256' ||
+    !Number.isInteger(anchor.ledger_lines) ||
+    anchor.ledger_lines < 1 ||
+    typeof anchor.final_chain_hash !== 'string' ||
+    !/^[a-f0-9]{64}$/i.test(anchor.final_chain_hash)
+  ) {
+    result.integrity = 'ERROR';
+    result.error = 'Approval ledger anchor has an invalid structure';
+    return result;
+  }
+
+  result.anchored_lines = anchor.ledger_lines;
+  result.anchored_hash = anchor.final_chain_hash;
+
+  if (result.ledger_lines < anchor.ledger_lines) {
+    result.integrity = 'MISMATCH';
+    result.error = 'Ledger contains fewer records than the anchored checkpoint';
+    return result;
+  }
+
+  let previous = 'GENESIS';
+  for (let i = 0; i < anchor.ledger_lines; i++) {
+    previous = crypto.createHash('sha256')
+      .update(previous + JSON.stringify(result.records[i]))
+      .digest('hex');
+  }
+
+  result.computed_hash = previous;
+
+  if (previous !== anchor.final_chain_hash) {
+    result.integrity = 'MISMATCH';
+    result.error = 'Anchored ledger prefix does not match its checkpoint';
+    return result;
+  }
+
+  result.integrity =
+    result.ledger_lines > anchor.ledger_lines ? 'UNANCHORED' : 'VERIFIED';
+
+  result.ok =
+    result.integrity === 'VERIFIED' &&
+    result.structural_issues.length === 0;
+
+  return result;
+}
+
 /*
  * GET /api/aios/approvals
  * Read-only view of approval history.
@@ -78,64 +222,55 @@ router.post('/request', (req, res) => {
  */
 router.get('/status', async (req, res) => {
   try {
-    const fs = require('fs');
-    const path = require('path');
-
-    const ledgerPath = path.resolve(
-      process.cwd(),
-      'data/aios/approval-ledger.jsonl'
-    );
-
+    const assessment = assessLedgerIntegrity();
     const latest = new Map();
 
-    if (fs.existsSync(ledgerPath)) {
-      const lines = fs.readFileSync(ledgerPath, 'utf8')
-        .split('\n')
-        .filter(Boolean);
-
-      for (const line of lines) {
-        try {
-          const r = JSON.parse(line);
-          if (r.approval_id) {
-            latest.set(r.approval_id, r);
-          }
-        } catch (_) {}
+    for (const record of assessment.records || []) {
+      if (record && typeof record === 'object' && record.approval_id) {
+        latest.set(record.approval_id, record);
       }
     }
 
     const approvals = Array.from(latest.values());
-
     const pending = approvals.filter(x => x.status === 'PENDING').length;
     const approved = approvals.filter(x => x.status === 'APPROVED').length;
     const rejected = approvals.filter(x => x.status === 'REJECTED').length;
+    const integrityOk = assessment.ok === true;
 
     return res.json({
-      ok: true,
+      ok: integrityOk,
       system: 'NIA_APPROVAL_GOVERNANCE',
-      status: 'ONLINE',
+      status: integrityOk ? 'ONLINE' : 'DEGRADED',
       mode: 'HUMAN_GOVERNED_READ_ONLY',
-
       approvals: {
         total: approvals.length,
         pending,
         approved,
         rejected
       },
-
       execution: {
         allowed: false,
         authorized: false,
         performed: false,
         autonomous: false
       },
-
       governance: {
         human_approval_required: true,
         approval_recording_only: true,
-        ledger_integrity: 'PASS',
-        explicit_execution_authorizations: 0
+        ledger_integrity: assessment.integrity,
+        explicit_execution_authorizations:
+          (assessment.records || []).filter(
+            x => x && x.type === 'EXECUTION_AUTHORIZATION'
+          ).length
       },
-
+      integrity_details: {
+        ledger_lines: assessment.ledger_lines,
+        anchored_lines: assessment.anchored_lines,
+        computed_hash: assessment.computed_hash,
+        anchored_hash: assessment.anchored_hash,
+        structural_issues: assessment.structural_issues,
+        error: assessment.error || null
+      },
       safety: {
         mode: 'READ_ONLY',
         execution_allowed: false,
@@ -151,7 +286,6 @@ router.get('/status', async (req, res) => {
       system: 'NIA_APPROVAL_GOVERNANCE',
       status: 'ERROR',
       error: error.message,
-
       safety: {
         mode: 'READ_ONLY',
         execution_allowed: false,
@@ -163,7 +297,6 @@ router.get('/status', async (req, res) => {
     });
   }
 });
-
 router.get('/health', (req, res) => {
   return res.json({
     ok: true,
@@ -185,61 +318,21 @@ router.get('/health', (req, res) => {
  */
 router.get('/integrity', (req, res) => {
   try {
-    const fs = require('fs');
-    const path = require('path');
-    const crypto = require('crypto');
+    const assessment = assessLedgerIntegrity();
+    const statusCode =
+      assessment.integrity === 'ERROR' ? 500 :
+      assessment.integrity === 'UNAVAILABLE' ? 503 :
+      assessment.integrity === 'MISMATCH' ? 409 : 200;
 
-    const ledgerPath = path.resolve(
-      process.cwd(),
-      'data/aios/approval-ledger.jsonl'
-    );
-    const anchorPath = path.resolve(
-      process.cwd(),
-      'data/aios/approval-ledger.anchor.json'
-    );
-
-    if (!fs.existsSync(ledgerPath) || !fs.existsSync(anchorPath)) {
-      return res.status(503).json({
-        ok: false,
-        integrity: 'UNAVAILABLE',
-        error: 'Ledger or integrity anchor missing',
-        execution_allowed: false,
-        execution_authorized: false,
-        execution_performed: false,
-        autonomous_execution: false,
-        human_approval_required: true
-      });
-    }
-
-    const anchor = JSON.parse(fs.readFileSync(anchorPath, 'utf8'));
-    const lines = fs.readFileSync(ledgerPath, 'utf8')
-      .split('\n')
-      .filter(Boolean);
-
-    let previous = 'GENESIS';
-
-    for (const line of lines) {
-      const record = JSON.parse(line);
-      previous = crypto
-        .createHash('sha256')
-        .update(
-          previous +
-          JSON.stringify(record)
-        )
-        .digest('hex');
-    }
-
-    const match =
-      previous === anchor.final_chain_hash &&
-      lines.length === anchor.ledger_lines;
-
-    return res.status(match ? 200 : 409).json({
-      ok: match,
-      integrity: match ? 'VERIFIED' : 'MISMATCH',
-      ledger_lines: lines.length,
-      anchored_lines: anchor.ledger_lines,
-      computed_hash: previous,
-      anchored_hash: anchor.final_chain_hash,
+    return res.status(statusCode).json({
+      ok: assessment.ok,
+      integrity: assessment.integrity,
+      ledger_lines: assessment.ledger_lines,
+      anchored_lines: assessment.anchored_lines,
+      computed_hash: assessment.computed_hash,
+      anchored_hash: assessment.anchored_hash,
+      structural_issues: assessment.structural_issues,
+      error: assessment.error || null,
       execution_allowed: false,
       execution_authorized: false,
       execution_performed: false,
@@ -260,7 +353,6 @@ router.get('/integrity', (req, res) => {
     });
   }
 });
-
 router.get('/command-center', async (req, res) => {
   try {
     const fs = require('fs');
@@ -456,6 +548,19 @@ router.get('/:id', (req, res) => {
  */
 router.post('/:id/approve', requireOwnerAuth, (req, res) => {
   try {
+    const current = ledger.getApprovalState(req.params.id);
+    if (current?.action_type === 'resend_email' || current?.action_type === 'gmail_email') {
+      return res.status(403).json({
+        ok: false,
+        error: 'Use the dedicated provider-specific email approval route',
+        execution_allowed: false,
+        execution_authorized: false,
+        execution_performed: false,
+        autonomous_execution: false,
+        human_approval_required: true
+      });
+    }
+
     const record = ledger.decide(
       req.params.id,
       'APPROVED',
@@ -486,6 +591,19 @@ router.post('/:id/approve', requireOwnerAuth, (req, res) => {
  */
 router.post('/:id/reject', requireOwnerAuth, (req, res) => {
   try {
+    const current = ledger.getApprovalState(req.params.id);
+    if (current?.action_type === 'resend_email' || current?.action_type === 'gmail_email') {
+      return res.status(403).json({
+        ok: false,
+        error: 'Use the dedicated provider-specific email decision route',
+        execution_allowed: false,
+        execution_authorized: false,
+        execution_performed: false,
+        autonomous_execution: false,
+        human_approval_required: true
+      });
+    }
+
     const record = ledger.decide(
       req.params.id,
       'REJECTED',
@@ -616,6 +734,18 @@ router.post('/:id/authorize-execution', requireOwnerAuth, (req, res) => {
       });
     }
 
+    if (approval.action_type === 'resend_email' || approval.action_type === 'gmail_email') {
+      return res.status(403).json({
+        ok: false,
+        error: 'Email approvals require dedicated provider-specific authorization',
+        execution_allowed: false,
+        execution_authorized: false,
+        execution_performed: false,
+        autonomous_execution: false,
+        human_approval_required: true
+      });
+    }
+
     if (approval.status !== 'APPROVED') {
       return res.status(409).json({
         ok: false,
@@ -690,6 +820,19 @@ router.post('/sandbox-execute', (req, res) => {
     }
 
     const approval = ledger.getApprovalState(approvalId);
+    if (approval?.action_type === 'resend_email' || approval?.action_type === 'gmail_email') {
+      return res.status(403).json({
+        ok: false,
+        error: 'Email approvals cannot use generic sandbox execution',
+        mode: 'SANDBOX_ONLY',
+        execution_allowed: false,
+        execution_authorized: false,
+        execution_performed: false,
+        autonomous_execution: false,
+        human_approval_required: true
+      });
+    }
+
     if (!approval || approval.status !== 'APPROVED') {
       return res.status(403).json({
         ok:false,

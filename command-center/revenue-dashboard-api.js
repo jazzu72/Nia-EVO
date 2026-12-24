@@ -3,7 +3,7 @@ const router = express.Router();
 
 const revenue = require("../revenue/revenue-engine");
 
-const automation = require("../revenue/automation-engine");
+const automation = require("../revenue/automation/automation-engine");
 
 
 // Revenue Command Center Overview

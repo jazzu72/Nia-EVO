@@ -46,7 +46,7 @@ function classify(item){
   // their titles use program/solicitation terminology.
   if(
     url.includes('/funding/') ||
-    /grant|funding opportunity|award|sbir|sttr|seed fund/.test(text)
+    /funding opportunity|notice of funding opportunity|grant opportunity|open solicitation|solicitation|sbir|sttr|seed fund/.test(text)
   ){
     return 'funding_opportunity';
   }
@@ -55,9 +55,9 @@ function classify(item){
     return 'contract_opportunity';
 
   if(/funding|innovation|small business|entrepreneur|startup/.test(text))
-    return 'business_opportunity';
+    return 'news_intelligence';
 
-  return 'business_opportunity';
+  return 'news_intelligence';
 }
 
 async function discover(limit=100){

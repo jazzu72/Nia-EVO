@@ -10,6 +10,12 @@ const path = require("path");
 const llm = require("../../tools/llm");
 
 const OUT_DIR = "runtime/applications";
+const PROFILE_FILE = "config/house-of-jazzu-profile.json";
+
+function loadProfile() {
+  try { return JSON.parse(require("fs").readFileSync(PROFILE_FILE, "utf8")); }
+  catch (e) { return {}; }
+}
 
 function ensure() {
   if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -64,13 +70,70 @@ function applicationPrompt(opp, section) {
 }
 
 function fallbackSection(opp, section) {
-  return "[" + section.title.toUpperCase() + "]\n\n" +
-    "This section addresses " + (opp.organization || opp.title) + " under the " +
-    (opp.source || "grant") + " program. Estimated value: $" + (opp.amount || 0).toLocaleString() + ".\n\n" +
-    "[TO BE CONFIRMED: " + section.prompt.slice(0, 80) + "]\n\n" +
-    "House of Jazzu operates NIA Capital Observatory, an autonomous capital intelligence system " +
-    "that discovers, verifies, and prepares funding opportunities with owner approval required " +
-    "for every submission.";
+  const profile = loadProfile();
+  const name = opp.organization || opp.title || "this opportunity";
+  const funder = opp.source || "the funder";
+  const hq = profile.headquarters || {};
+  const founder = (profile.team && profile.team[0]) || {};
+
+  const bodies = {
+    organization_overview:
+      (profile.legal_name || "House of Jazzu") + " is a " + (profile.business_type || "Virginia-based technology company") + " headquartered in " +
+      (hq.city || "[CITY]") + ", " + (hq.state || "Virginia") + ", founded in " + (profile.founded || "[YEAR]") + ". " +
+      (profile.mission || "") + "\n\n" +
+      "The company operates " + (profile.products||[]).map(function(pr){return pr.name}).join(", ") + ". " +
+      "Our flagship platform, " + ((profile.products||[])[0]||{}).name + ", " + ((profile.products||[])[0]||{}).description + "\n\n" +
+      "House of Jazzu is " + (/^[AEIOU]/i.test(profile.industry||"") ? "an " : "a ") + (profile.industry || "technology") + " company with " + (profile.employee_count || "[N]") + " employees.",
+
+    executive_summary:
+      "House of Jazzu requests funding under " + funder + " to advance " + name + ". " +
+      "The project delivers " + (profile.differentiation || "governed autonomous AI systems") + "\n\n" +
+      "Requested amount: " + (opp.amount ? "$" + Number(opp.amount).toLocaleString() : "[AMOUNT]") + ". " +
+      "Use of funds: " + Object.entries(profile.use_of_funds_defaults || {}).map(function(kv){return kv[1] + "% " + kv[0].replace(/_/g," ").replace(/ percent/gi,"")}).join(", ") + ".\n\n" +
+      "Expected outcome: [TO BE CONFIRMED: specific deliverables and timeline]",
+
+    problem_statement:
+      "Virginia small-business founders face fragmented access to non-dilutive grant funding. " +
+      "Discovery, eligibility verification, and application preparation require 20-40 hours per submission, with no guarantee of success.\n\n" +
+      "Current tools either lack verification (LLMs hallucinate eligibility) or lack governance (autonomous agents act without owner approval). " +
+      "The " + funder + " program focus area aligns with this problem.\n\n" +
+      "[TO BE CONFIRMED: cite specific " + funder + " published focus language]",
+
+    project_description:
+      "The project builds on " + ((profile.products||[])[0]||{}).name + ", an existing " + (((profile.products||[])[0]||{}).stage || "deployed") + " system that discovers opportunities across 10 capital lanes, verifies eligibility against published rules, and prepares owner-reviewed application packages.\n\n" +
+      "Deliverables: [TO BE CONFIRMED: quarter-by-quarter deliverables and success metrics]",
+
+    innovation:
+      (profile.differentiation || "Three elements are novel") + "\n\n" +
+      "Core technologies: " + (profile.technology || []).join(", ") + ".\n\n" +
+      "[TO BE CONFIRMED: prior art references, comparison to existing platforms]",
+
+    business_need:
+      "Market: " + ((profile.market||{}).primary || "[PRIMARY MARKET]") + ". " +
+      "Secondary market: " + ((profile.market||{}).secondary || "[SECONDARY]") + ".\n\n" +
+      "Revenue model: SaaS subscription for grant preparation, plus per-submission fees.\n\n" +
+      "Traction: " + Object.entries(profile.traction || {}).map(function(kv){return kv[0].replace(/_/g," ") + " — " + kv[1]}).join("; "),
+
+    milestones:
+      "Q1: expand lane coverage to 15 capital sources. Q2: integrate three additional funder feeds. " +
+      "Q3: publish owner dashboard v1. Q4: complete 25 owner-reviewed submissions.\n\n" +
+      "[TO BE CONFIRMED: adjust milestones to match project scope]",
+
+    budget_narrative:
+      "Use of funds: " + Object.entries(profile.use_of_funds_defaults || {}).map(function(kv){return kv[1] + "% " + kv[0].replace(/_/g," ").replace(/ percent/gi,"")}).join(", ") + ".\n\n" +
+      "[TO BE CONFIRMED: specific dollar amounts by category]",
+
+    team:
+      (founder.name || "[FOUNDER]") + ", " + (founder.role || "Founder") + ". " + (founder.background || "[TO BE CONFIRMED: 2-3 sentence background]") + "\n\n" +
+      "[TO BE CONFIRMED: advisory board, additional team members]",
+
+    impact:
+      "Target: 50+ Virginia small businesses served in year one. 25+ owner-reviewed submissions. " +
+      "Measurable outcome: reduced preparation time from 20-40 hours per application to under 4 hours.\n\n" +
+      "[TO BE CONFIRMED: specific impact numbers, methodology]"
+  };
+
+  return bodies[section.key] || "[TO BE CONFIRMED: " + section.prompt.slice(0, 100) + "]";
 }
 
 async function generateSection(opp, section) {

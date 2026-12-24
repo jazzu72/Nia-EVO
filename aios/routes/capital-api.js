@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { requireOwnerAuth } = require("../../owner-auth-middleware");
 const engine = require("../capital/parallel-capital-engine");
 
 router.get("/health", (req,res) => res.json({
@@ -12,7 +13,7 @@ router.get("/health", (req,res) => res.json({
   human_approval_required:true
 }));
 
-router.get("/hunt", async (req,res) => {
+router.get("/hunt", requireOwnerAuth, async (req,res) => {
   try {
     const sources = await engine.getLiveCapitalSources();
     const result = await engine.discover(sources);
@@ -24,7 +25,7 @@ router.get("/hunt", async (req,res) => {
   }
 });
 
-router.get("/summary", async (req,res) => {
+router.get("/summary", requireOwnerAuth, async (req,res) => {
   try {
     const result = await engine.discover(await engine.getLiveCapitalSources());
     res.json({ok:true,...result.summary,timestamp:result.timestamp});

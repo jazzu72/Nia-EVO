@@ -4,13 +4,14 @@ const engine =
     require("./outreach-execution-engine");
 
 const router = express.Router();
+const { requireOwnerAuth } = require("../owner-auth-middleware");
 
 /*
  * Prepare an approved draft.
  *
  * This does NOT send anything externally.
  */
-router.post("/prepare/:id", (req, res) => {
+router.post("/prepare/:id", requireOwnerAuth, (req, res) => {
 
     try {
 
@@ -69,7 +70,7 @@ router.get("/ready", (req, res) => {
  *
  * This DOES NOT contact an external provider.
  */
-router.post("/dry-run/:id", (req, res) => {
+router.post("/dry-run/:id", requireOwnerAuth, (req, res) => {
 
     try {
 

@@ -26,6 +26,19 @@ async function execute(name, args = {}, context = {}) {
   const tool = tools.get(name);
   if (!tool) throw new Error(`Unknown NIA tool: ${name}`);
 
+  const approvalId = String(context.approval_id || '').trim();
+  const suppliedApproval = approvalId
+    ? ledger.getApprovalState(approvalId)
+    : null;
+
+  if (suppliedApproval?.action_type === 'resend_email' || suppliedApproval?.action_type === 'gmail_email') {
+    return {
+      status: 'dedicated_workflow_required',
+      tool: name,
+      reason: 'Email approvals cannot use the generic tool fabric'
+    };
+  }
+
   const riskLevels = { low: 1, medium: 2, high: 3, critical: 4 };
   const risk = riskLevels[tool.risk] || 2;
 
@@ -54,8 +67,24 @@ async function execute(name, args = {}, context = {}) {
     }
   }
 
+  const READ_ONLY_AUTONOMY = new Set([
+    'system_status',
+    'list_modules',
+    'acquisition_stats',
+    'top_prospects',
+    'revenue_dashboard',
+    'automation_queue',
+    'outreach_queue',
+    'intelligence_snapshot',
+    'rss_revenue_discovery'
+  ]);
+
+  const governorContext = READ_ONLY_AUTONOMY.has(name)
+    ? { ...context, autonomous: true, autonomous_execution: true }
+    : context;
+
   const allowed = await require('../governor/execution-governor')
-    .authorize(tool, context);
+    .authorize(tool, governorContext);
 
   if (!allowed.execute) {
     return {
