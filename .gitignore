@@ -44,3 +44,14 @@ Your
 *.secret
 *.secrets
 secrets.enc
+
+# local backups and staging copies
+secrets.enc*
+*.bak
+*.bak.*
+*.bak-*
+*.gmail-staged
+*.resend-staged
+*.email-governance-staged
+*.staged
+*.pre-*
