@@ -43,3 +43,6 @@ secrets.enc*
 *.resend-staged
 *.email-governance-staged
 *.staged
+
+# before-* backup snapshots
+*.before-*
