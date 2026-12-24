@@ -12,24 +12,18 @@ NIA-*-pre-*.js
 NIA-*-pre-*.html
 
 commercial/data/
-
 logs/
-*.log
-
 aios/rss/data/
-
 # Local runtime backups
 revenue/acquisition/*.bak-*
 aios/rss/*.bak-*
 backups/
 .archive/
 secrets.enc
-secrets.enc
 config/envelopes.json
 runtime/envelope-audit.log
 runtime/
 runtime
-
 # Backups and artifacts
 .dart_tool/
 secrets.enc.backup.*
@@ -39,19 +33,13 @@ public/dashboard/index.backup.html
 public/dashboard/index.before-*.html
 Available
 Your
-.env
-.env.*
 *.secret
 *.secrets
-secrets.enc
-
 # local backups and staging copies
 secrets.enc*
-*.bak
 *.bak.*
 *.bak-*
 *.gmail-staged
 *.resend-staged
 *.email-governance-staged
 *.staged
-*.pre-*

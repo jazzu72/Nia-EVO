@@ -1,10 +1,11 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 set -e
+umask 077
 cd "$(dirname "$0")/.."
 
 KEYS="GEMINI_API_KEY OPENAI_API_KEY GH_TOKEN RENDER_API_KEY RESEND_API_KEY YAHOO_PASSWORD GRANTS_GOV_PASSWORD IMAP_USER IMAP_PASSWORD"
 
-TMP="$HOME/.nia-newkeys.$$"
+TMP="$(mktemp "${TMPDIR:-/tmp}/.nia-newkeys.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 : > "$TMP"
 
