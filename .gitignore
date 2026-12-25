@@ -31,8 +31,6 @@ tools/*.backup.*
 tools/llm.js.backup.*
 public/dashboard/index.backup.html
 public/dashboard/index.before-*.html
-Available
-Your
 *.secret
 *.secrets
 # local backups and staging copies
