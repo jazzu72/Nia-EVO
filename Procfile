@@ -1,1 +1,1 @@
-web: node server-watson.js
+web: node start.js

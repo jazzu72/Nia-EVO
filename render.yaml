@@ -10,6 +10,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: HOST
+        value: 0.0.0.0
       - key: NIA_MASTER_PASSWORD
         sync: false
       - key: NIA_OWNER_AUTH_TOKEN

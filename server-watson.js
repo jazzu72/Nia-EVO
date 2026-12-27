@@ -1532,7 +1532,7 @@ if (process.env.NIA_ENABLE_EXECUTIVE_SCHEDULER === "true") {
   console.log("[NIA scheduler] held — explicit enablement required");
 }
   console.log(`📍 Listening on port ${PORT}`);
-  console.log(`🌍 http://0.0.0.0:${PORT}`);
+  console.log(`🌍 http://${HOST}:${PORT}`);
   console.log(`⏰ Started at ${new Date().toISOString()}\n`);
 });
 
