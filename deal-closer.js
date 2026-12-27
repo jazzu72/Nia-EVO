@@ -48,7 +48,7 @@ function checkAndClose() {
 
     // Notify via Telegram
     const msg = `📄 Proposal generated for ${contact.name}\nFile: ${file}`;
-    const token = process.env.TELEGRAM_BOT_TOKEN || '8845481308:AAE-K1YHbvdHTOkGbtbnGCbwKnmxW-GjH-Q';
+    const token = process.env.TELEGRAM_BOT_TOKEN || '';
     const chatId = process.env.TELEGRAM_CHAT_ID || 'YOUR_CHAT_ID';
     exec(`curl -s -X POST https://api.telegram.org/bot${token}/sendMessage -d "chat_id=${chatId}&text=${encodeURIComponent(msg)}"`);
   });

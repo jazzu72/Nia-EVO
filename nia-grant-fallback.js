@@ -13,7 +13,7 @@ grants.forEach(g => {
 fs.writeFileSync(queue, JSON.stringify(q, null, 2));
 
 // Notify via Telegram
-const token = process.env.TELEGRAM_BOT_TOKEN || '8845481308:AAE-K1YHbvdHTOkGbtbnGCbwKnmxW-GjH-Q';
+const token = process.env.TELEGRAM_BOT_TOKEN || '';
 const chatId = process.env.TELEGRAM_CHAT_ID || 'YOUR_CHAT_ID';
 const msg = `📋 ${grants.length} grants queued for manual submission. Check ${queue}`;
 exec(`curl -s -X POST https://api.telegram.org/bot${token}/sendMessage -d "chat_id=${chatId}&text=${encodeURIComponent(msg)}"`);

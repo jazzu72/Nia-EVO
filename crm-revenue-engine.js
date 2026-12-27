@@ -62,7 +62,7 @@ update = function(contactId, field, value) {
       recordDeposit(contactId, contact.revenueAmount || 2500);
       // Notify via Telegram
       const msg = `💰 Deposit logged for ${contact.name}: $${(contact.revenueAmount || 2500).toLocaleString()}\nPlease transfer to Bluevine:\nAccount: 875108033064\nRouting: 125109019`;
-      const token = process.env.TELEGRAM_BOT_TOKEN || '8845481308:AAE-K1YHbvdHTOkGbtbnGCbwKnmxW-GjH-Q';
+      const token = process.env.TELEGRAM_BOT_TOKEN || '';
       const chatId = process.env.TELEGRAM_CHAT_ID || 'YOUR_CHAT_ID';
       require('child_process').exec(`curl -s -X POST https://api.telegram.org/bot${token}/sendMessage -d "chat_id=${chatId}&text=${encodeURIComponent(msg)}"`);
     }

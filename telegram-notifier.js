@@ -1,7 +1,7 @@
 const { default: TelegramBot } = require('node-telegram-bot-api');
 const { exec } = require('child_process');
 
-const TOKEN = '8845481308:AAE-K1YHbvdHTOkGbtbnGCbwKnmxW-GjH-Q';
+const TOKEN = '';
 const bot = new TelegramBot(TOKEN, { polling: true });
 
 let CHAT_ID = null;
