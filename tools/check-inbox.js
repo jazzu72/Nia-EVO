@@ -21,11 +21,13 @@ const { ImapFlow } = require("imapflow");
   await c.connect();
   const lock = await c.getMailboxLock("INBOX");
   const since = new Date(Date.now() - 3*24*3600*1000);
-  const want = ["vipc.org","cece.vt.edu","norfolk.gov","virsbdc.org","virginiacatalyst.org","hamptonroadscf.org","toshiba.com"];
+  const want = ["vipc.org","cece.vt.edu","norfolk.gov","virsbdc.org","virginiacatalyst.org","hamptonroadscf.org","toshiba.com","grant","funding","startup","small business","accelerator","application"];
   let n = 0;
   for await (const m of c.fetch({ since }, { envelope: true })) {
     const from = (m.envelope?.from?.[0]?.address || "").toLowerCase();
-    if (want.some(x => from.endsWith(x))) {
+    const subject = (m.envelope.subject || "").toLowerCase();
+    const hit = want.some(x => from.endsWith(x) || from.includes(x) || subject.includes(x));
+    if (hit) {
       console.log(new Date(m.envelope.date).toISOString(), "|", from, "|", m.envelope.subject);
       n++;
     }
