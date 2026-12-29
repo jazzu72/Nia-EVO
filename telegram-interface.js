@@ -4,6 +4,8 @@ const fetch = require('node-fetch');
 
 const TOKEN = 'YOUR_TELEGRAM_BOT_TOKEN';
 const bot = new Telegraf(TOKEN);
+const OWNER_ID = Number(process.env.TELEGRAM_OWNER_ID);
+bot.use((ctx, next) => (OWNER_ID && ctx.from && ctx.from.id === OWNER_ID) ? next() : undefined);
 
 let CHAT_ID = null;
 const API_BASE = 'http://localhost:3000/api';
