@@ -44,3 +44,16 @@ secrets.enc*
 
 # before-* backup snapshots
 *.before-*
+
+# Volatile NIA runtime queues, ledgers, and radar snapshots
+execution-queue.json
+grants-engine/submissions.json
+nia-*.json
+data/aios/approval-ledger.jsonl
+data/capital-radar/live-sources.json
+data/capital-radar/opportunities.json
+data/funding/capital-application-packages.json
+data/funding/official-evidence-review.json
+data/grant-drafts-filled.json
+data/grant-drafts-ready-for-owner.json
+data/revenue/prospects.json
