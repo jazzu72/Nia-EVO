@@ -15,7 +15,6 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "imap": "^0.8.19",
     "imapflow": "^2.0.6",
     "mailparser": "^3.9.28",
     "node-cron": "^4.6.0",
