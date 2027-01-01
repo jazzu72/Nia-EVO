@@ -14,8 +14,9 @@ function fetchText(rawUrl, timeoutMs = 10000) {
 
     const req = https.get(parsed, {
       headers: {
-        "User-Agent": "Nia-Capital-OS/1.0 funding-research",
-        "Accept": "text/html,application/json"
+        "User-Agent": "Mozilla/5.0 (Linux; Android 17) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
       }
     }, res => {
       let body = "";
