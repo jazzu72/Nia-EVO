@@ -1,0 +1,85 @@
+{
+  "legal_name": "House of Jazzu LLC",
+  "dba": "House of Jazzu",
+  "founded": "2024",
+  "ein": "39-3277658",
+  "state_of_incorporation": "Virginia",
+  "headquarters": {
+    "city": "Norfolk",
+    "state": "Virginia",
+    "zip": "23510",
+    "county": "Norfolk City"
+  },
+  "contact": {
+    "founder": "Jason LeSane",
+    "title": "Founder & CEO",
+    "email": "lesane1972@gmail.com",
+    "phone": "757-339-9245"
+  },
+  "business_type": "For-profit technology company",
+  "industry": "Artificial Intelligence / Software / Education Technology",
+  "naics": "[TO BE CONFIRMED: NAICS code]",
+  "employee_count": "2",
+  "website": "https://nia-capital-os.onrender.com",
+  "mission": "Build governed autonomous intelligence systems that discover, verify, and prepare capital opportunities with owner-controlled execution.",
+  "products": [
+    {
+      "name": "NIA Capital Observatory",
+      "description": "Autonomous capital intelligence platform that discovers opportunities across 10 capital lanes, verifies eligibility against published rules, and prepares owner-reviewed applications.",
+      "stage": "Live in production"
+    },
+    {
+      "name": "Money Munchkins",
+      "description": "Financial literacy education platform for K-12 students.",
+      "stage": "[TO BE CONFIRMED: development stage]"
+    },
+    {
+      "name": "Quantum Quest",
+      "description": "Educational technology product.",
+      "stage": "[TO BE CONFIRMED: development stage]"
+    }
+  ],
+  "technology": [
+    "Artificial Intelligence",
+    "Autonomous systems",
+    "Evidence-gated LLM pipelines",
+    "Bounded autonomous execution (T2.5)",
+    "Encrypted credential management (AES-256-GCM)"
+  ],
+  "differentiation": "Nia is the first system that combines autonomous drafting with cryptographic owner authorization. Financial execution is architecturally blocked at the design level \u2014 a policy choice, not a configuration.",
+  "traction": {
+    "live_systems": 1,
+    "opportunities_tracked": "15",
+    "grants_qualified": 9,
+    "applications_generated": "1",
+    "paying_customers": "0",
+    "revenue_to_date": "$0"
+  },
+  "market": {
+    "primary": "Virginia small-business founders seeking non-dilutive grant funding",
+    "secondary": "Community-focused organizations and educational nonprofits",
+    "tertiary": "Enterprise clients needing governed AI systems"
+  },
+  "certifications": [
+    "[TO BE CONFIRMED: any certifications or awards]"
+  ],
+  "prior_funding": {
+    "grants_received": 0,
+    "sbir_phase1": "None",
+    "investors": "Bootstrapped"
+  },
+  "team": [
+    {
+      "name": "Jason LeSane",
+      "role": "Founder & CEO",
+      "background": "Jason LeSane is the founder of House of Jazzu, a Norfolk-based technology company building governed autonomous intelligence systems. He created NIA Capital OS to bring evidence-gated, owner-controlled AI to small-business capital access. He has deep experience in financial systems and software architecture, and operates House of Jazzu from Hampton Roads, Virginia."
+    }
+  ],
+  "use_of_funds_defaults": {
+    "personnel_percent": 60,
+    "cloud_infrastructure_percent": 15,
+    "research_materials_percent": 10,
+    "travel_percent": 5,
+    "compliance_legal_percent": 10
+  }
+}
