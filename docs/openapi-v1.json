@@ -1,0 +1,215 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nia Capital OS — Phase 2 Foundation API",
+    "version": "1.0.0",
+    "description": "Versioned /api/v1 contracts for Executive Core, Approvals, Opportunities, Jobs, Memory, and Health."
+  },
+  "servers": [
+    { "url": "/api/v1", "description": "Primary versioned API" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ownerAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Owner-Token",
+        "description": "Verified by requireOwnerAuth middleware. Never logged."
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["ok", "error"],
+        "properties": {
+          "ok": { "const": false },
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "VALIDATION_ERROR",
+                  "UNAUTHORIZED",
+                  "READ_ONLY_MODE",
+                  "NOT_FOUND",
+                  "CONFLICT",
+                  "RATE_LIMITED",
+                  "DEPENDENCY_UNAVAILABLE",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" }
+            }
+          }
+        }
+      },
+      "HealthStatus": {
+        "type": "object",
+        "required": ["ok", "status", "timestamp"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "status": { "type": "string", "enum": ["alive", "ready", "degraded"] },
+          "readOnly": { "type": "boolean" },
+          "checks": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "JobRequest": {
+        "type": "object",
+        "required": ["idempotencyKey", "moduleName", "jobType", "payload"],
+        "properties": {
+          "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+          "moduleName": { "type": "string" },
+          "jobType": { "type": "string" },
+          "payload": { "type": "object" },
+          "runAfter": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ApprovalDecision": {
+        "type": "object",
+        "required": ["decision", "reviewerNote"],
+        "properties": {
+          "decision": { "type": "string", "enum": ["approve", "reject"] },
+          "reviewerNote": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      },
+      "MemoryQuery": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "domain": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Liveness probe",
+        "responses": {
+          "200": {
+            "description": "Process alive",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" } } }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness probe (config, ledger, optional Postgres)",
+        "responses": {
+          "200": {
+            "description": "All required dependencies reachable",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" } } }
+          },
+          "503": {
+            "description": "One or more required dependencies unavailable",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "summary": "Enqueue an idempotent background job",
+        "security": [{ "ownerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JobRequest" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "Job accepted (or existing job returned for same idempotencyKey)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok", "jobId", "status"],
+                  "properties": {
+                    "ok": { "const": true },
+                    "jobId": { "type": "string", "format": "uuid" },
+                    "status": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Validation error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "401": { "description": "Missing or invalid owner auth", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "403": { "description": "Blocked by READ_ONLY mode", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      }
+    },
+    "/approvals/{approvalId}/decision": {
+      "post": {
+        "summary": "Record an owner decision in the approval ledger",
+        "security": [{ "ownerAuth": [] }],
+        "parameters": [
+          { "name": "approvalId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalDecision" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok", "approvalId", "state", "checkpointHash"],
+                  "properties": {
+                    "ok": { "const": true },
+                    "approvalId": { "type": "string" },
+                    "state": { "type": "string", "enum": ["approved", "rejected"] },
+                    "checkpointHash": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "403": { "description": "READ_ONLY mode active", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "409": { "description": "Approval already consumed or finalized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      }
+    },
+    "/memory/recall": {
+      "post": {
+        "summary": "Query encrypted owner memory",
+        "security": [{ "ownerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MemoryQuery" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Decrypted matching records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok", "records"],
+                  "properties": {
+                    "ok": { "const": true },
+                    "records": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      }
+    }
+  }
+}
