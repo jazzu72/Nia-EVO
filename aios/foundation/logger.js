@@ -6,7 +6,7 @@ const REDACTED_KEYS = new Set([
   "token",
   "secret",
   "password",
-  "apiKey",
+  "apikey",
   "api_key",
   "x-owner-token"
 ]);
