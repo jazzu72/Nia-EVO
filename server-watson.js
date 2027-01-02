@@ -1491,6 +1491,23 @@ require('./aios/routes/official-capital-opportunities-api')(app);
 
 require("./aios/routes/nsf-sbir-application-api")(app);
 
+// NIA_API_V1_ROUTER_V1
+const { createApiV1Handler } = require("./aios/routes/api-v1-router");
+const apiV1Handler = createApiV1Handler({
+  config: typeof config !== "undefined" ? config : { readOnly: true },
+  passwordAuth: typeof passwordAuth !== "undefined" ? passwordAuth : null,
+  edgeGuards: typeof edgeGuards !== "undefined" ? edgeGuards : null,
+  executionGovernor: typeof executionGovernor !== "undefined" ? executionGovernor : null,
+  memoryStore: typeof memoryStore !== "undefined" ? memoryStore : null,
+  jobQueue: typeof jobQueue !== "undefined" ? jobQueue : null,
+  grantWorkflowStore: typeof grantWorkflowStore !== "undefined" ? grantWorkflowStore : null,
+  revenuePipelineStore: typeof revenuePipelineStore !== "undefined" ? revenuePipelineStore : null,
+  agentOrchestrator: typeof agentOrchestrator !== "undefined" ? agentOrchestrator : null
+});
+app.all(/^\/api\/v1\/.*/, (req, res, next) => {
+  Promise.resolve(apiV1Handler(req, res)).catch(next);
+});
+
 app.use((req, res) => {
   res.status(404).json({
     error: "Route not found",
