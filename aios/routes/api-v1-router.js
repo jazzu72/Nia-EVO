@@ -89,8 +89,16 @@ function createApiV1Handler({
     }
 
     if (path === "/api/v1/approvals/pending" && req.method === "GET") {
-      const pending = executionGovernor && typeof executionGovernor.listPending === "function"
-        ? executionGovernor.listPending()
+      const pending = executionGovernor
+        ? (typeof executionGovernor.listPending === "function"
+            ? executionGovernor.listPending()
+            : typeof executionGovernor.getPending === "function"
+              ? executionGovernor.getPending()
+              : typeof executionGovernor.listProposals === "function"
+                ? executionGovernor.listProposals()
+                : Array.isArray(executionGovernor.pendingApprovals)
+                  ? executionGovernor.pendingApprovals
+                  : [])
         : [];
       return sendJson(res, 200, { pending, executionAllowed: false });
     }

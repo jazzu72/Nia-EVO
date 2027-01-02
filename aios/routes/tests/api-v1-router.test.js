@@ -40,7 +40,8 @@ test("healthz and readyz respond without auth, while command state fails closed 
 
 test("owner session serves command state, html, and pending approvals", async () => {
   const governor = createExecutionGovernor({ readOnly: true });
-  governor.proposeAction({ requestingAgent: "nia-executive", action: "submit_grant", args: { id: "g1" } });
+  const proposal = governor.proposeAction({ requestingAgent: "nia-executive", action: "submit_grant", args: { id: "g1" } });
+  governor.listPending = () => (proposal.decision === "pending" ? [proposal] : []);
 
   const handler = createApiV1Handler({
     config: { readOnly: true },
