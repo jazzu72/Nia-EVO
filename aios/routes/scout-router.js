@@ -101,7 +101,7 @@ function createScoutRouter({ resolveSession, tenantStore, scoutService }) {
   });
 
   // Explicit fail-closed guard against autonomous external filing inside Scout
-  router.all("/submissions*", (_req, res) => {
+  router.all(/^\/submissions(?:\/.*)?$/, (_req, res) => {
     return res.status(403).json({
       error: "EXTERNAL_SUBMISSION_DISABLED",
       message: "Nia Scout prepares drafts only; external submissions are blocked"
